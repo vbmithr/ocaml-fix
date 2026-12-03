@@ -5,7 +5,7 @@ protocol in OCaml, venue-neutral.
 
 | package | |
 |---|---|
-| `fixtypes` | the standard field types: enumerations (side, order type, time in force, security type, ...) and value types (dates, times, ...), each with its wire encoding, sexp and JSON codecs |
+| `fixtypes` | the standard field types: enumerations (side, order type, time in force, security type, ...) and value types (dates, times, ...), each with its wire encoding and its sexp and yojson conversions |
 | `fixprotocol` | FIX fields and messages: create them from the standard tags, parse them with angstrom, serialize them with faraday |
 | `fix-async` | a client session on an Async reader and writer |
 
@@ -23,9 +23,10 @@ opam install --deps-only --with-test .
 dune build @install @runtest
 ```
 
-`fix-async` takes `async-uri` from
-[`vbmithr/async-uri`](https://github.com/vbmithr/async-uri); until it is in
-opam-repository, put it in the same dune workspace.
+## CI
+
+`.github/workflows/ci.yml` builds and tests on a clean opam switch with OCaml 5.5.2.
+Nothing is pinned: everything is a released opam package.
 
 ## License
 

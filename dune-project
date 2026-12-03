@@ -21,7 +21,7 @@
  (name fixtypes)
  (synopsis "FIX protocol: the standard field types")
  (description
-  "The enumerations and value types of the Financial Information eXchange (FIX) protocol (side, order type, time in force, security type, dates and times, and so on), each with its wire encoding, sexp and JSON codecs.")
+  "The enumerations and value types of the Financial Information eXchange (FIX) protocol (side, order type, time in force, security type, dates and times, and so on), each with its wire encoding and its sexp and yojson conversions.")
  (depends
   (ocaml
    (>= 4.14))
