@@ -41,7 +41,6 @@ module type IO = sig
 
   val show : t -> string
 
-  val encoding : t Json_encoding.encoding
 end
 
 module Make (T : IOMIN) = struct
@@ -59,7 +58,6 @@ module Make (T : IOMIN) = struct
 
   let show t = Format.asprintf "%a" pp_sexp t
 
-  let encoding = Json_encoding.(conv to_string parse_exn string)
 end
 
 let of_yojson_string ~f = function
@@ -217,35 +215,6 @@ module Ptime = struct
   let sexp_of_time t = sexp_of_string (string_of_time t)
 
   let yojson_of_time t = `String (string_of_time t)
-end
-
-module Uuidm = struct
-  include Uuidm
-
-  let t_of_sexp sexp =
-    let sexp_str = string_of_sexp sexp in
-    match of_string sexp_str with
-    | None ->
-        invalid_arg "Uuidm.t_of_sexp"
-    | Some u ->
-        u
-
-  let sexp_of_t t = sexp_of_string (to_string t)
-
-  let t_of_yojson = function
-    | `String s -> (
-      match of_string s with None -> invalid_arg "not an uuid" | Some u -> u )
-    | #Yojson.Safe.t ->
-        invalid_arg "not a json string"
-
-  let yojson_of_t t = `String (to_string t)
-
-  let encoding =
-    let open Json_encoding in
-    conv
-      (fun uuidm -> Uuidm.to_string uuidm)
-      (fun s -> Option.value_exn (Uuidm.of_string s))
-      string
 end
 
 module Date = struct
@@ -805,8 +774,6 @@ module PutOrCall = struct
 
   include T
   include Make (T)
-
-  let encoding = Json_encoding.string_enum [("put", Put); ("call", Call)]
 end
 
 module EncryptMethod = struct

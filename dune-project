@@ -30,9 +30,7 @@
   ppx_jane
   ppx_deriving
   ppx_yojson_conv
-  json-data-encoding
   fmt
-  uuidm
   rresult
   astring
   ptime

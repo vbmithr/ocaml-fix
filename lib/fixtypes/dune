@@ -3,5 +3,5 @@
  (public_name fixtypes)
  (preprocess
   (pps ppx_jane ppx_yojson_conv))
- (libraries core ppx_deriving json-data-encoding fmt uuidm rresult astring
+ (libraries core ppx_deriving fmt rresult astring
    ptime sexplib tyre))

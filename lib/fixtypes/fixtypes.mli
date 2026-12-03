@@ -39,7 +39,6 @@ module type IO = sig
 
   val show : t -> string
 
-  val encoding : t Json_encoding.encoding
 end
 
 module Make (T : IOMIN) : sig
@@ -72,16 +71,6 @@ module Ptime : sig
   val time_of_yojson : Yojson.Safe.t -> time
 
   val yojson_of_time : time -> Yojson.Safe.t
-end
-
-module Uuidm : sig
-  include module type of Uuidm with type t = Uuidm.t
-
-  include Sexpable.S with type t := t
-
-  include Yojsonable.S with type t := t
-
-  val encoding : Uuidm.t Json_encoding.encoding
 end
 
 module Date : IO with type t := Ptime.date
