@@ -7,7 +7,7 @@
 (generate_opam_files true)
 
 (source
- (github deepmarker/ocaml-fix))
+ (github vbmithr/ocaml-fix))
 
 (authors "Vincent Bernardoff <vbmithr@gmail.com>")
 
@@ -15,7 +15,7 @@
 
 (license ISC)
 
-(documentation https://github.com/deepmarker/ocaml-fix)
+(documentation https://github.com/vbmithr/ocaml-fix)
 
 (package
  (name fixtypes)

@@ -6,9 +6,9 @@ description:
 maintainer: ["Vincent Bernardoff <vbmithr@gmail.com>"]
 authors: ["Vincent Bernardoff <vbmithr@gmail.com>"]
 license: "ISC"
-homepage: "https://github.com/deepmarker/ocaml-fix"
-doc: "https://github.com/deepmarker/ocaml-fix"
-bug-reports: "https://github.com/deepmarker/ocaml-fix/issues"
+homepage: "https://github.com/vbmithr/ocaml-fix"
+doc: "https://github.com/vbmithr/ocaml-fix"
+bug-reports: "https://github.com/vbmithr/ocaml-fix/issues"
 depends: [
   "ocaml" {>= "4.14"}
   "dune" {>= "3.17"}
@@ -38,4 +38,4 @@ build: [
     "@doc" {with-doc}
   ]
 ]
-dev-repo: "git+https://github.com/deepmarker/ocaml-fix.git"
+dev-repo: "git+https://github.com/vbmithr/ocaml-fix.git"
