@@ -5,3 +5,20 @@
  (preprocess
   (pps ppx_sexp_conv))
  (libraries fixtypes alcotest))
+
+(executable
+ (name test_time)
+ (modules test_time)
+ (libraries fixtypes sexplib0))
+
+(rule
+ (targets time.out)
+ (action
+  (with-stdout-to
+   time.out
+   (run ./test_time.exe))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff time.expected time.out)))
