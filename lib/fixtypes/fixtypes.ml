@@ -80,12 +80,6 @@ let of_yojson_string ~f = function
   | #Yojson.Safe.t ->
       invalid_arg "input must be a json string"
 
-let reword_tyre_error = function
-  | Ok _ as ok ->
-      ok
-  | Error e ->
-      Msg.errorf "%a" Tyre.pp_error e
-
 module Ptime = struct
   include Ptime
 
@@ -135,97 +129,80 @@ module Ptime = struct
 
   let yojson_of_date d = `String (string_of_date d)
 
-  let tzspec =
-    let open Tyre in
-    let col = char ':' in
-    let num2 = conv int_of_string string_of_int (pcre "\\d{2}") in
-    let tz_offset_of_int i =
-      let r = i mod 3600 / 60 in
-      (i / 3600, if r <> 0 then Some r else None)
+  (* [n] ASCII digits of [s] from [pos], as a number. *)
+  let digits s pos n =
+    let rec go i acc =
+      if i = n then Some acc
+      else
+        match s.[pos + i] with
+        | '0' .. '9' as c ->
+            go (i + 1) ((acc * 10) + Char.code c - Char.code '0')
+        | _ ->
+            None
     in
-    let open Stdlib.Either in
-    conv
-      (function
-        | Left () ->
-            0
-        | Right ((Left (), hh), None) ->
-            hh * 3600
-        | Right ((Left (), hh), Some mm) ->
-            (hh * 3600) + (mm * 60)
-        | Right ((Right (), hh), None) ->
-            ~-hh * 3600
-        | Right ((Right (), hh), Some mm) ->
-            (~-hh * 3600) + (mm * 60) )
-      (function
-        | 0 ->
-            Left ()
-        | off when off > 0 ->
-            let hh, mm = tz_offset_of_int off in
-            Right ((Left (), hh), mm)
-        | off ->
-            let hh, mm = tz_offset_of_int ~-off in
-            Right ((Right (), hh), mm) )
-      (char 'Z' <||> (char '+' <||> char '-' <&> num2 <&> opt (col *> num2)))
+    if pos + n > String.length s then None else go 0 0
 
-  let time =
-    let open Tyre in
-    let col = char ':' in
-    let num2 = conv int_of_string string_of_int (pcre "\\d{2}") in
-    conv
-      (function
-        | ((hh, mm), None), off ->
-            ((hh, mm, 0), off)
-        | ((hh, mm), Some ss), off ->
-            ((hh, mm, ss), off) )
-      (function
-        | (hh, mm, 0), off ->
-            (((hh, mm), None), off)
-        | (hh, mm, ss), off ->
-            (((hh, mm), Some ss), off) )
-      (num2 <* col <&> num2 <&> opt (col *> num2) <&> tzspec)
-
-  let time_re = Tyre.compile time
-
-  let time_of_string s = reword_tyre_error (Tyre.exec time_re s)
+  (* HH:MM[:SS] followed by Z or an offset +hh[:mm] or -hh[:mm], and nothing
+     else. *)
+  let time_of_string s =
+    let len = String.length s in
+    let pos = ref 0 in
+    let eat c =
+      if !pos < len && s.[!pos] = c then (incr pos ; true) else false
+    in
+    let take n =
+      match digits s !pos n with
+      | Some v ->
+          pos := !pos + n ;
+          Some v
+      | None ->
+          None
+    in
+    let ( >>= ) = Option.bind in
+    let offset () =
+      if eat 'Z' then Some 0
+      else if !pos < len && (s.[!pos] = '+' || s.[!pos] = '-') then (
+        let sign = if s.[!pos] = '-' then -1 else 1 in
+        incr pos ;
+        take 2
+        >>= fun hh ->
+        (if eat ':' then take 2 else Some 0)
+        >>= fun mm -> Some (sign * ((hh * 3600) + (mm * 60))) )
+      else None
+    in
+    let parsed =
+      take 2
+      >>= fun hh ->
+      if not (eat ':') then None
+      else
+        take 2
+        >>= fun mm ->
+        (if eat ':' then take 2 else Some 0)
+        >>= fun ss ->
+        offset ()
+        >>= fun off -> if !pos = len then Some ((hh, mm, ss), off) else None
+    in
+    match parsed with
+    | Some t ->
+        Ok t
+    | None ->
+        Msg.errorf "not a time: %S" s
 
   let time_of_sexp s = Msg.get_exn (time_of_string (string_of_sexp s))
 
   let time_of_yojson =
     of_yojson_string ~f:(fun s -> Msg.get_exn (time_of_string s))
 
-  let pp_time ppf = function
-    | (hh, mm, 0), 0 ->
-        Format.fprintf ppf "%02d:%02dZ" hh mm
-    | (hh, mm, ss), 0 ->
-        Format.fprintf ppf "%02d:%02d:%02dZ" hh mm ss
-    | (hh, mm, 0), off when off > 0 -> (
-      match (off / 3600, off mod 3600) with
-      | hhhh, 0 ->
-          Format.fprintf ppf "%02d:%02d+%02d" hh mm hhhh
-      | hhhh, _ ->
-          let mmmm = hhhh / 60 in
-          Format.fprintf ppf "%02d:%02d+%02d:%02d" hh mm hhhh mmmm )
-    | (hh, mm, 0), off -> (
-      match (off / 3600, off mod 3600) with
-      | hhhh, 0 ->
-          Format.fprintf ppf "%02d:%02d-%02d" hh mm hhhh
-      | hhhh, _ ->
-          let mmmm = hhhh / 60 in
-          Format.fprintf ppf "%02d:%02d-%02d:%02d" hh mm hhhh mmmm )
-    | (hh, mm, ss), off when off > 0 -> (
-      match (off / 3600, off mod 3600) with
-      | hhhh, 0 ->
-          Format.fprintf ppf "%02d:%02d:%02d+%02d" hh mm ss hhhh
-      | hhhh, _ ->
-          let mmmm = hhhh / 60 in
-          Format.fprintf ppf "%02d:%02d:%02d+%02d:%02d" hh mm ss hhhh mmmm )
-    | (hh, mm, ss), off -> (
-      match (off / 3600, off mod 3600) with
-      | hhhh, 0 ->
-          Format.fprintf ppf "%02d:%02d:%02d-%02d" hh mm ss hhhh
-      | hhhh, _ ->
-          let mmmm = hhhh / 60 in
-          Format.fprintf ppf "%02d:%02d:%02d-%02d:%02d" hh mm ss hhhh mmmm )
+  let pp_time ppf ((hh, mm, ss), off) =
+    Format.fprintf ppf "%02d:%02d" hh mm ;
+    if ss <> 0 then Format.fprintf ppf ":%02d" ss ;
+    if off = 0 then Format.pp_print_char ppf 'Z'
+    else
+      let a = abs off in
+      Format.fprintf ppf "%c%02d"
+        (if off < 0 then '-' else '+')
+        (a / 3600) ;
+      if a mod 3600 / 60 <> 0 then Format.fprintf ppf ":%02d" (a mod 3600 / 60)
 
   let string_of_time t = Format.asprintf "%a" pp_time t
 
@@ -262,50 +239,69 @@ module TZTimeOnly = struct
 end
 
 module UTCTimestamp = struct
-  let parse ?(ms = 0) y m d h mm s =
-    match
-      ( Ptime.of_date_time ((y, m, d), ((h, mm, s), 0))
-      , Ptime.Span.of_d_ps (0, Int64.(mul 1_000_000_000L (of_int ms))) )
-    with
-    | Some ts, Some frac -> (
-      match Ptime.(add_span ts frac) with
-      | None ->
-          invalid_arg "not an UTCTimestamp"
-      | Some ts ->
-          ts )
-    | _ ->
-        invalid_arg "not an UTCTimestamp"
-
   let pp ppf t =
     let (y, m, d), ((hh, mm, ss), _) = Ptime.to_date_time t in
     let _, ps = Ptime.(Span.to_d_ps (frac_s t)) in
-    match ps with
-    | 0L ->
-        Format.fprintf ppf "%d%02d%02d-%02d:%02d:%02d" y m d hh mm ss
+    Format.fprintf ppf "%04d%02d%02d-%02d:%02d:%02d" y m d hh mm ss ;
+    (* the fraction of a second, in the fewest of 3, 6, 9 or 12 digits *)
+    if ps <> 0L then
+      if Int64.rem ps 1_000_000_000L = 0L then
+        Format.fprintf ppf ".%03Ld" (Int64.div ps 1_000_000_000L)
+      else if Int64.rem ps 1_000_000L = 0L then
+        Format.fprintf ppf ".%06Ld" (Int64.div ps 1_000_000L)
+      else if Int64.rem ps 1_000L = 0L then
+        Format.fprintf ppf ".%09Ld" (Int64.div ps 1_000L)
+      else Format.fprintf ppf ".%012Ld" ps
+
+  (* YYYYMMDD-HH:MM:SS, then optionally a dot and 1 to 12 digits of a
+     fraction of a second, and nothing else. *)
+  let parse str =
+    let len = String.length str in
+    let error () = Msg.errorf "not an UTCTimestamp: %S" str in
+    let at pos c = pos < len && str.[pos] = c in
+    let field pos n = Ptime.digits str pos n in
+    match
+      ( field 0 4
+      , field 4 2
+      , field 6 2
+      , field 9 2
+      , field 12 2
+      , field 15 2 )
+    with
+    | Some y, Some m, Some d, Some hh, Some mm, Some ss
+      when at 8 '-' && at 11 ':' && at 14 ':' -> (
+        let frac_ps =
+          if len = 17 then Some 0L
+          else if at 17 '.' && len > 18 && len <= 18 + 12 then
+            match Ptime.digits str 18 (len - 18) with
+            | Some v ->
+                let scale = ref 1L in
+                for _ = 1 to 12 - (len - 18) do
+                  scale := Int64.mul !scale 10L
+                done ;
+                Some (Int64.mul (Int64.of_int v) !scale)
+            | None ->
+                None
+          else None
+        in
+        match frac_ps with
+        | None ->
+            error ()
+        | Some ps -> (
+          match
+            ( Ptime.of_date_time ((y, m, d), ((hh, mm, ss), 0))
+            , Ptime.Span.of_d_ps (0, ps) )
+          with
+          | Some ts, Some frac -> (
+            match Ptime.add_span ts frac with
+            | Some ts ->
+                Ok ts
+            | None ->
+                error () )
+          | _ ->
+              error () ) )
     | _ ->
-        Format.fprintf ppf "%d%02d%02d-%02d:%02d:%02d.%03Ld" y m d hh mm ss
-          Int64.(div ps 1_000_000_000L)
-
-  let re =
-    let open Tyre in
-    let dash = char '-' in
-    let colon = char ':' in
-    let dot = char '.' in
-    let ms = dot *> int in
-    let ci = conv int_of_string string_of_int in
-    compile
-    @@ conv
-         (fun ((((((y, m), d), h), mm), s), ms) -> parse y m d h mm s ?ms)
-         (fun t ->
-           match Ptime.to_date_time t with
-           | (y, m, d), ((h, mm, s), _) ->
-               ((((((y, m), d), h), mm), s), None) )
-         ( ci (pcre "\\d{4}")
-         <&> ci (pcre "\\d{2}")
-         <&> ci (pcre "\\d{2}")
-         <* dash <&> int <* colon <&> int <* colon <&> int <&> opt ms )
-
-  let parse str = reword_tyre_error (Tyre.exec re str)
+        error ()
 
   let parse_exn str = Msg.get_exn (parse str)
 end

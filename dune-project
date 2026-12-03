@@ -31,7 +31,6 @@
   ppx_yojson_conv
   ptime
   sexplib0
-  tyre
   (ppx_sexp_conv :with-test)
   (alcotest :with-test)))
 

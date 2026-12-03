@@ -3,4 +3,4 @@
  (public_name fixtypes)
  (preprocess
   (pps ppx_jane ppx_yojson_conv))
- (libraries base ptime sexplib0 tyre))
+ (libraries base ptime sexplib0))
