@@ -3,12 +3,11 @@
    Distributed under the ISC license, see terms at the end of the file.
   ---------------------------------------------------------------------------*)
 
-open Rresult
 open Fixtypes
 
-val int_of_string_result : string -> (int, R.msg) R.t
+val int_of_string_result : string -> (int, Msg.msg) Msg.t
 
-val float_of_string_result : string -> (float, R.msg) R.t
+val float_of_string_result : string -> (float, Msg.msg) Msg.t
 
 type (_, _) eq = Eq : ('a, 'a) eq
 
@@ -19,7 +18,7 @@ module type T = sig
 
   val t : t typ
 
-  val pp : t Fmt.t
+  val pp : Format.formatter -> t -> unit
 
   val tag : int
 
@@ -27,7 +26,7 @@ module type T = sig
 
   val eq : 'a typ -> 'b typ -> ('a, 'b) eq option
 
-  val parse : string -> (t, R.msg) R.t
+  val parse : string -> (t, Msg.msg) Msg.t
 end
 
 type field = F : 'a typ * (module T with type t = 'a) * 'a -> field
@@ -47,7 +46,7 @@ val create : 'a typ -> (module T with type t = 'a) -> 'a -> field
 
 val sum_string : string -> int
 
-val pp : t Fmt.t
+val pp : Format.formatter -> t -> unit
 (** [pp ppf t] prints a human readable representation of [t] in
     [ppf]. *)
 
@@ -68,9 +67,9 @@ val add_to_buffer : int * int -> Buffer.t -> field -> int * int
 
 val serialize : ((unit -> unit) -> int -> int -> 'a) -> Faraday.t -> t -> 'a
 
-val parse : string -> (t, R.msg) R.t
+val parse : string -> (t, Msg.msg) Msg.t
 
-val parser : (t * int, R.msg) R.t Angstrom.t
+val parser : (t * int, Msg.msg) Msg.t Angstrom.t
 
 val find : 'a typ -> field -> 'a option
 

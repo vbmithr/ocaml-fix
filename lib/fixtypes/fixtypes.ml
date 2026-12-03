@@ -3,10 +3,24 @@
    Distributed under the ISC license, see terms at the end of the file.
   ---------------------------------------------------------------------------*)
 
-open Core
-open Rresult
-open Astring
+open Sexplib0.Sexp_conv
 open Ppx_yojson_conv_lib.Yojson_conv
+
+(** The error of a parser: a message. *)
+module Msg = struct
+  type msg = [ `Msg of string ]
+  type ('a, 'e) t = ('a, 'e) result
+
+  let error s = Error (`Msg s)
+  let errorf fmt = Format.kasprintf error fmt
+  let get_exn = function Ok v -> v | Error (`Msg m) -> failwith m
+  let of_option ~none = function Some v -> Ok v | None -> none ()
+
+  module Infix = struct
+    let ( >>= ) r f = match r with Ok v -> f v | Error _ as e -> e
+    let ( >>| ) r f = match r with Ok v -> Ok (f v) | Error _ as e -> e
+  end
+end
 
 module Yojsonable = struct
   module type S = sig
@@ -17,11 +31,11 @@ end
 module type IOMIN = sig
   type t
 
-  val t_of_sexp : Sexplib.Sexp.t -> t
+  val t_of_sexp : Sexplib0.Sexp.t -> t
 
-  val sexp_of_t : t -> Sexplib.Sexp.t
+  val sexp_of_t : t -> Sexplib0.Sexp.t
 
-  val parse : string -> (t, R.msg) result
+  val parse : string -> (t, Msg.msg) result
 
   val to_string : t -> string
 end
@@ -35,9 +49,9 @@ module type IO = sig
 
   val parse_exn : string -> t
 
-  val pp_fix : t Fmt.t
+  val pp_fix : Format.formatter -> t -> unit
 
-  val pp_sexp : t Fmt.t
+  val pp_sexp : Format.formatter -> t -> unit
 
   val show : t -> string
 
@@ -48,13 +62,13 @@ module Make (T : IOMIN) = struct
 
   let to_char t = (to_string t).[0]
 
-  let parse_exn s = R.failwith_error_msg (parse s)
+  let parse_exn s = Msg.get_exn (parse s)
 
   let of_char c = Format.kasprintf parse_exn "%c" c
 
   let pp_fix ppf v = Format.fprintf ppf "%s" (to_string v)
 
-  let pp_sexp ppf t = Sexplib.Sexp.pp ppf (sexp_of_t t)
+  let pp_sexp ppf t = Sexplib0.Sexp.pp_hum ppf (sexp_of_t t)
 
   let show t = Format.asprintf "%a" pp_sexp t
 
@@ -66,8 +80,11 @@ let of_yojson_string ~f = function
   | #Yojson.Safe.t ->
       invalid_arg "input must be a json string"
 
-let reword_tyre_error t =
-  R.reword_error (fun e -> R.msgf "%a" Tyre.pp_error e) t
+let reword_tyre_error = function
+  | Ok _ as ok ->
+      ok
+  | Error e ->
+      Msg.errorf "%a" Tyre.pp_error e
 
 module Ptime = struct
   include Ptime
@@ -97,9 +114,9 @@ module Ptime = struct
       invalid_arg "date_of_string: string must have length 8"
     else
       match
-        ( String.(Sub.to_int (sub_with_range s ~first:0 ~len:4))
-        , String.(Sub.to_int (sub_with_range s ~first:4 ~len:2))
-        , String.(Sub.to_int (sub_with_range s ~first:6 ~len:2)) )
+        ( int_of_string_opt (String.sub s 0 4)
+        , int_of_string_opt (String.sub s 4 2)
+        , int_of_string_opt (String.sub s 6 2) )
       with
       | Some y, Some m, Some d ->
           (y, m, d)
@@ -171,10 +188,10 @@ module Ptime = struct
 
   let time_of_string s = reword_tyre_error (Tyre.exec time_re s)
 
-  let time_of_sexp s = R.failwith_error_msg (time_of_string (string_of_sexp s))
+  let time_of_sexp s = Msg.get_exn (time_of_string (string_of_sexp s))
 
   let time_of_yojson =
-    of_yojson_string ~f:(fun s -> R.failwith_error_msg (time_of_string s))
+    of_yojson_string ~f:(fun s -> Msg.get_exn (time_of_string s))
 
   let pp_time ppf = function
     | (hh, mm, 0), 0 ->
@@ -248,7 +265,7 @@ module UTCTimestamp = struct
   let parse ?(ms = 0) y m d h mm s =
     match
       ( Ptime.of_date_time ((y, m, d), ((h, mm, s), 0))
-      , Ptime.Span.of_d_ps (0, Int64.(1_000_000_000L * of_int ms)) )
+      , Ptime.Span.of_d_ps (0, Int64.(mul 1_000_000_000L (of_int ms))) )
     with
     | Some ts, Some frac -> (
       match Ptime.(add_span ts frac) with
@@ -267,7 +284,7 @@ module UTCTimestamp = struct
         Format.fprintf ppf "%d%02d%02d-%02d:%02d:%02d" y m d hh mm ss
     | _ ->
         Format.fprintf ppf "%d%02d%02d-%02d:%02d:%02d.%03Ld" y m d hh mm ss
-          Int64.(ps / 1_000_000_000L)
+          Int64.(div ps 1_000_000_000L)
 
   let re =
     let open Tyre in
@@ -290,7 +307,7 @@ module UTCTimestamp = struct
 
   let parse str = reword_tyre_error (Tyre.exec re str)
 
-  let parse_exn str = R.failwith_error_msg (parse str)
+  let parse_exn str = Msg.get_exn (parse str)
 end
 
 module UserRequestType = struct
@@ -308,7 +325,7 @@ module UserRequestType = struct
       | "4" ->
           Ok RequestStatus
       | _ ->
-          R.error_msg "UserRequestType"
+          Msg.error "UserRequestType"
 
     let to_string = function
       | Logon ->
@@ -356,7 +373,7 @@ module UserStatus = struct
       | "8" ->
           Ok SessionShutdownWarning
       | _ ->
-          R.error_msg "UserStatus"
+          Msg.error "UserStatus"
 
     let to_string = function
       | LoggedIn ->
@@ -393,7 +410,7 @@ module HandlInst = struct
       | "3" ->
           Ok Manual
       | _ ->
-          R.error_msg "HandlInst"
+          Msg.error "HandlInst"
 
     let to_string = function Private -> "1" | Public -> "2" | Manual -> "3"
   end
@@ -456,7 +473,7 @@ module OrdStatus = struct
       | "E" ->
           Ok PendingReplace
       | _ ->
-          R.error_msg "OrdStatus"
+          Msg.error "OrdStatus"
 
     let to_string = function
       | New ->
@@ -523,7 +540,7 @@ module PosReqType = struct
       | "6" ->
           Ok DeltaPositions
       | _ ->
-          R.error_msg "PosReqType"
+          Msg.error "PosReqType"
 
     let to_string = function
       | Positions ->
@@ -583,7 +600,7 @@ module MassStatusReqType = struct
       | "10" ->
           Ok UssuerOfUnderlyingSecurity
       | _ ->
-          R.error_msg "MassStatusReqType"
+          Msg.error "MassStatusReqType"
 
     let to_string = function
       | Security ->
@@ -634,7 +651,7 @@ module PosReqResult = struct
       | "4" ->
           Ok Unsupported
       | _ ->
-          R.error_msg "PosReqResult"
+          Msg.error "PosReqResult"
 
     let to_string = function
       | ValidRequest ->
@@ -678,7 +695,7 @@ module OrdType = struct
       | "K" ->
           Ok LimitIfTouched
       | _ ->
-          R.error_msg "OrdType"
+          Msg.error "OrdType"
 
     let to_string = function
       | Market ->
@@ -730,7 +747,7 @@ module OrdRejReason = struct
       | "8" ->
           Ok StaleOrder
       | _ ->
-          R.error_msg "OrdRejReason"
+          Msg.error "OrdRejReason"
 
     let to_string = function
       | Broker ->
@@ -756,8 +773,6 @@ module OrdRejReason = struct
 end
 
 module PutOrCall = struct
-  open Core
-
   module T = struct
     type t = Put | Call [@@deriving hash, sexp, compare, yojson]
 
@@ -767,7 +782,7 @@ module PutOrCall = struct
       | "1" ->
           Ok Call
       | _ ->
-          R.error_msg "PutOrCall"
+          Msg.error "PutOrCall"
 
     let to_string = function Put -> "0" | Call -> "1"
   end
@@ -804,7 +819,7 @@ module EncryptMethod = struct
       | "6" ->
           Ok PEM_DES_MD5
       | _ ->
-          R.error_msg "EncryptMethod"
+          Msg.error "EncryptMethod"
 
     let to_string = function
       | Other ->
@@ -841,7 +856,7 @@ module ExecTransType = struct
       | "3" ->
           Ok Status
       | _ ->
-          R.error_msg "ExecTransType"
+          Msg.error "ExecTransType"
 
     let to_string = function
       | New ->
@@ -870,7 +885,7 @@ module SubscriptionRequestType = struct
       | "2" ->
           Ok Unsubscribe
       | _ ->
-          R.error_msg "SubscriptionRequestType"
+          Msg.error "SubscriptionRequestType"
 
     let to_string = function
       | Snapshot ->
@@ -895,7 +910,7 @@ module MDUpdateType = struct
       | "1" ->
           Ok Incremental
       | _ ->
-          R.error_msg "MDUpdateType"
+          Msg.error "MDUpdateType"
 
     let to_string = function Full -> "0" | Incremental -> "1"
   end
@@ -923,7 +938,7 @@ module MDUpdateAction = struct
       | "5" ->
           Ok Overlay
       | _ ->
-          R.error_msg "MDUpdateAction"
+          Msg.error "MDUpdateAction"
 
     let to_string = function
       | New ->
@@ -956,7 +971,7 @@ module MDEntryType = struct
       | "2" ->
           Ok Trade
       | _ ->
-          R.error_msg "MDEntryType"
+          Msg.error "MDEntryType"
 
     let to_string = function Bid -> "0" | Offer -> "1" | Trade -> "2"
   end
@@ -979,7 +994,7 @@ module Side = struct
       | "2" ->
           Ok Sell
       | _ ->
-          R.error_msg "Side"
+          Msg.error "Side"
 
     let to_string = function Buy -> "1" | Sell -> "2"
   end
@@ -1028,7 +1043,7 @@ module TimeInForce = struct
       | "P" ->
           Ok PostOnly
       | _ ->
-          R.error_msg "TimeInForce"
+          Msg.error "TimeInForce"
 
     let to_string = function
       | Session ->
@@ -1069,7 +1084,7 @@ module YesOrNo = struct
       | "N" ->
           Ok false
       | _ ->
-          R.error_msg "YesOrNo"
+          Msg.error "YesOrNo"
 
     let to_string = function true -> "Y" | false -> "N"
   end
@@ -1103,7 +1118,7 @@ module SecurityListRequestType = struct
       | "5" ->
           Ok MarketID
       | _ ->
-          R.error_msg "SecurityListRequestType"
+          Msg.error "SecurityListRequestType"
 
     let to_string = function
       | Symbol ->
@@ -1132,7 +1147,7 @@ module SecurityRequestResult = struct
       | "0" ->
           Ok Valid
       | _ ->
-          R.error_msg "SecurityRequestResult"
+          Msg.error "SecurityRequestResult"
 
     let to_string = function Valid -> "0"
   end
@@ -1173,7 +1188,7 @@ module SecurityType = struct
       | "option_combo" ->
           Ok OptionCombo
       | _ ->
-          R.error_msg "SecurityType"
+          Msg.error "SecurityType"
 
     let to_string = function
       | Future ->
@@ -1195,7 +1210,6 @@ module SecurityType = struct
   end
 
   include T
-  include Hashable.Make (T)
   include Make (T)
 end
 
@@ -1211,7 +1225,7 @@ module QtyType = struct
       | "2" ->
           Ok UnitsPerTime
       | _ ->
-          R.error_msg "QtyType"
+          Msg.error "QtyType"
 
     let to_string = function
       | Units ->
@@ -1253,16 +1267,16 @@ module Version = struct
     let yojson_of_t t = `String (Format.asprintf "%a" pp t)
 
     let parse s =
-      match String.cuts ~sep:"." s with
+      match Base.String.split ~on:'.' s with
       | ["FIX"; major; minor] ->
           Ok (FIX (int_of_string major, int_of_string minor))
       | ["FIXT"; major; minor] ->
           Ok (FIXT (int_of_string major, int_of_string minor))
       | _ ->
-          R.error_msg "Version.parse"
+          Msg.error "Version.parse"
 
     let t_of_yojson =
-      of_yojson_string ~f:(fun s -> R.failwith_error_msg (parse s))
+      of_yojson_string ~f:(fun s -> Msg.get_exn (parse s))
   end
 
   include T
@@ -1375,7 +1389,7 @@ module MsgType = struct
           invalid_arg ("MsgType: unknown msg type " ^ s)
 
     let parse s =
-      try Ok (parse_exn s) with Invalid_argument msg -> R.error_msg msg
+      try Ok (parse_exn s) with Invalid_argument msg -> Msg.error msg
 
     let to_string = function
       | Heartbeat ->
@@ -1481,7 +1495,7 @@ module SessionRejectReason = struct
           invalid_arg "SessionRejectReason.of_int"
 
     let of_int i =
-      try Ok (of_int_exn i) with Invalid_argument msg -> R.error_msg msg
+      try Ok (of_int_exn i) with Invalid_argument msg -> Msg.error msg
 
     let to_int = function
       | InvalidTag ->
@@ -1518,7 +1532,7 @@ module SessionRejectReason = struct
     let parse s =
       match int_of_string_opt s with
       | None ->
-          R.error_msg "not an int"
+          Msg.error "not an int"
       | Some i ->
           of_int i
 
@@ -1617,7 +1631,7 @@ module ExecType = struct
       | "Q" ->
           Ok Released
       | _ ->
-          R.error_msg "ExecType"
+          Msg.error "ExecType"
 
     let to_string = function
       | New ->
@@ -1695,7 +1709,7 @@ module MiscFeeType = struct
       | "4" ->
           Ok ExchangeFees
       | _ ->
-          R.error_msg "MiscFeeType"
+          Msg.error "MiscFeeType"
 
     let to_string = function
       | Regulatory ->
@@ -1731,7 +1745,7 @@ module CxlRejReason = struct
       | "3" ->
           Ok PendingCancelOrReplace
       | _ ->
-          R.error_msg "CxlRejReason"
+          Msg.error "CxlRejReason"
 
     let to_string = function
       | TooLateToCancel ->
@@ -1759,7 +1773,7 @@ module CxlRejResponseTo = struct
       | "2" ->
           Ok OrderReplaceRequest
       | _ ->
-          R.error_msg "CxlRejResponseTo"
+          Msg.error "CxlRejResponseTo"
 
     let to_string = function
       | OrderCancelRequest ->
@@ -1806,7 +1820,7 @@ module ExecInst = struct
       | "o" ->
           Ok Close
       | _ ->
-          R.error_msg "ExecInst"
+          Msg.error "ExecInst"
 
     let to_string = function
       | ParticipateDoNotInitiate ->
@@ -1832,7 +1846,7 @@ module ExecInst = struct
   include T
 
   let to_bits flags =
-    List.fold_left
+    Base.List.fold_left
       ~f:(fun a x -> a lor (1 lsl (Obj.magic x : int)))
       ~init:0 flags
 
@@ -1862,7 +1876,7 @@ module CancelOrdersOnDisconnect = struct
       | "S" ->
           Ok Session
       | _ ->
-          R.error_msg "invalid argument"
+          Msg.error "invalid argument"
 
     let to_string = function All -> "Y" | Session -> "S"
   end
@@ -1884,7 +1898,7 @@ module LastLiquidityInd = struct
       | "3" ->
           Ok LiquidityRoutedOut
       | _ ->
-          R.error_msg "LastLiquidityInd"
+          Msg.error "LastLiquidityInd"
 
     let to_string = function
       | AddedLiquidity ->
@@ -1914,7 +1928,7 @@ module TickDirection = struct
       | "3" ->
           Ok ZeroMinusTick
       | _ ->
-          R.error_msg "TickDirection"
+          Msg.error "TickDirection"
 
     let to_string = function
       | PlusTick ->
@@ -1965,7 +1979,7 @@ module PegPriceType = struct
       | "9" ->
           Ok PegToLimitPrice
       | _ ->
-          R.error_msg "PegPriceType"
+          Msg.error "PegPriceType"
 
     let to_string = function
       | LastPeg ->
@@ -2006,7 +2020,7 @@ module ContingencyType = struct
       | "4" ->
           Ok OUOP
       | _ ->
-          R.error_msg "ContingencyType"
+          Msg.error "ContingencyType"
 
     let to_string = function
       | OCO ->
@@ -2039,7 +2053,7 @@ module PosType = struct
       | "SOD" ->
           Ok SOD
       | _ ->
-          R.error_msg "PosType.parse"
+          Msg.error "PosType.parse"
 
     let to_string = function
       | TQ ->
@@ -2070,7 +2084,7 @@ module MiscFeeBasis = struct
       | "2" ->
           Ok Percentage
       | _ ->
-          R.error_msg "MiscFeeBasis.parse"
+          Msg.error "MiscFeeBasis.parse"
 
     let to_string = function
       | Absolute ->

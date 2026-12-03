@@ -26,15 +26,11 @@
   (ocaml
    (>= 4.14))
   dune
-  core
+  base
   ppx_jane
-  ppx_deriving
   ppx_yojson_conv
-  fmt
-  rresult
-  astring
   ptime
-  sexplib
+  sexplib0
   tyre
   (ppx_sexp_conv :with-test)
   (alcotest :with-test)))
@@ -52,10 +48,8 @@
   ppx_sexp_conv
   ppx_yojson_conv
   ppx_bin_prot
-  rresult
-  astring
   ptime
-  sexplib
+  sexplib0
   angstrom
   faraday))
 

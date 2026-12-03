@@ -3,9 +3,7 @@
    Distributed under the ISC license, see terms at the end of the file.
   ---------------------------------------------------------------------------*)
 
-open Rresult
-open Astring
-open Sexplib.Std
+open Sexplib0.Sexp_conv
 module Field = Field
 open Fixtypes
 open Ppx_yojson_conv_lib.Yojson_conv
@@ -114,7 +112,7 @@ and compare_fieldss a b =
 
 let equal_field a b = compare_field a b = 0
 
-let pp ppf t = Format.fprintf ppf "%a" Sexplib.Sexp.pp (sexp_of_t t)
+let pp ppf t = Format.fprintf ppf "%a" Sexplib0.Sexp.pp_hum (sexp_of_t t)
 
 let field_belongs_to_group (field : ftree) (Field.F (typ, _, _) : Field.t) =
   let deps =
@@ -157,7 +155,7 @@ let is_header_field x =
   | [] ->
       None
   | _ ->
-      String.to_int (Field.value x)
+      int_of_string_opt (Field.value x)
 
 let field x =
   match is_header_field x with
@@ -201,32 +199,32 @@ let create ?(version = Version.FIXT (1, 1)) ?ts ?(sid = "") ?(tid = "")
   {version; typ; sid; tid; seqnum; ts; ftrees}
 
 let of_fields fields =
-  let open R.Infix in
+  let open Msg.Infix in
   match fields with
   | beginString :: bodyLength :: msgType :: fields ->
-      R.of_option
-        ~none:(fun () -> R.error_msg "missing BeginString")
+      Msg.of_option
+        ~none:(fun () -> Msg.error "missing BeginString")
         (Field.find Field.BeginString beginString)
       >>= fun version ->
-      R.of_option
-        ~none:(fun () -> R.error_msg "missing BodyLength")
+      Msg.of_option
+        ~none:(fun () -> Msg.error "missing BodyLength")
         (Field.find Field.BodyLength bodyLength)
       >>= fun _ ->
-      R.of_option
-        ~none:(fun () -> R.error_msg "missing MsgType")
+      Msg.of_option
+        ~none:(fun () -> Msg.error "missing MsgType")
         (Field.find Field.MsgType msgType)
       >>= fun typ ->
       let ftrees = List.fold_left foldf [] fields in
-      R.of_option
-        ~none:(fun () -> R.error_msg "missing MsgSeqNum")
+      Msg.of_option
+        ~none:(fun () -> Msg.error "missing MsgSeqNum")
         (find Field.MsgSeqNum ftrees)
       >>= fun seqnum ->
-      R.of_option
-        ~none:(fun () -> R.error_msg "missing SenderCompID")
+      Msg.of_option
+        ~none:(fun () -> Msg.error "missing SenderCompID")
         (find Field.SenderCompID ftrees)
       >>= fun sid ->
-      R.of_option
-        ~none:(fun () -> R.error_msg "missing TargetCompID")
+      Msg.of_option
+        ~none:(fun () -> Msg.error "missing TargetCompID")
         (find Field.TargetCompID ftrees)
       >>= fun tid ->
       let ts = find Field.SendingTime ftrees in
@@ -238,9 +236,9 @@ let of_fields fields =
       let ftrees = remove_toplevel Field.TargetCompID ftrees in
       let ftrees = remove_toplevel Field.SendingTime ftrees in
       let ftrees = rev ftrees in
-      R.ok {version; typ; sid; tid; seqnum; ts; ftrees}
+      Ok {version; typ; sid; tid; seqnum; ts; ftrees}
   | _ ->
-      R.error_msg "missing standard header"
+      Msg.error "missing standard header"
 
 let serialize t {version; typ; sid; tid; seqnum; ts; ftrees} =
   let open Faraday in
@@ -252,7 +250,7 @@ let serialize t {version; typ; sid; tid; seqnum; ts; ftrees} =
     len := !len + b ;
     sum := !sum + c
   in
-  let write_kchar c = k (fun () -> write_char t c) 1 (Char.to_int c) in
+  let write_kchar c = k (fun () -> write_char t c) 1 (Char.code c) in
   let add_field k tag value =
     let open Faraday in
     k
@@ -262,7 +260,7 @@ let serialize t {version; typ; sid; tid; seqnum; ts; ftrees} =
         write_string t value ;
         write_char t '\x01' )
       (String.length tag + String.length value + 2)
-      (Field.sum_string tag + Field.sum_string value + Char.to_int '=' + 1)
+      (Field.sum_string tag + Field.sum_string value + Char.code '=' + 1)
   in
   let serialize_field x = Field.serialize k t x ; write_kchar '\x01' in
   let inner () =
@@ -290,7 +288,7 @@ let serialize t {version; typ; sid; tid; seqnum; ts; ftrees} =
     (fun e _ s ->
       sum := !sum + s ;
       e () )
-    "9" (String.of_int !len) ;
+    "9" (string_of_int !len) ;
   add_field k "10" (Printf.sprintf "%03d" (!sum mod 256)) ;
   List.fold_right (fun e () -> e ()) !effects ()
 

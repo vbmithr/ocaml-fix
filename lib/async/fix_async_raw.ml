@@ -1,4 +1,3 @@
-open Rresult
 open Core
 open Async
 open Fixprotocol
@@ -42,7 +41,7 @@ let parse_f fields msg_write = function
           else
             match Fixprotocol.of_fields (List.rev_map !fields ~f:fst) with
             | Error _ as e ->
-                R.failwith_error_msg e
+                Fixtypes.Msg.get_exn e
             | Ok msg ->
                 fields := [] ;
                 Log_async.debug (fun m -> m "<- %a" pp msg)
@@ -64,7 +63,7 @@ let mk_client_read ~monitor r =
           let fields = ref [] in
           let prsr =
             Angstrom.lift
-              (R.reword_error (function `Msg m -> Error.of_string m))
+              (Result.map_error ~f:(function `Msg m -> Error.of_string m))
               Field.parser
           in
           Deferred.Or_error.ok_exn

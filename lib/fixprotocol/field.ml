@@ -3,9 +3,7 @@
    Distributed under the ISC license, see terms at the end of the file.
   ---------------------------------------------------------------------------*)
 
-open Astring
-open Rresult
-open Sexplib.Std
+open Sexplib0.Sexp_conv
 open Ppx_yojson_conv_lib.Yojson_conv
 open Fixtypes
 module ISet = Set.Make (Int)
@@ -15,14 +13,14 @@ module SMap = Map.Make (String)
 let int_of_string_result istr =
   match int_of_string_opt istr with
   | None ->
-      R.error_msg "not an int"
+      Msg.error "not an int"
   | Some i ->
       Ok i
 
 let float_of_string_result istr =
   match float_of_string_opt istr with
   | None ->
-      R.error_msg "not an float"
+      Msg.error "not an float"
   | Some i ->
       Ok i
 
@@ -35,7 +33,7 @@ module type T = sig
 
   val t : t typ
 
-  val pp : t Fmt.t
+  val pp : Format.formatter -> t -> unit
 
   val tag : int
 
@@ -43,7 +41,7 @@ module type T = sig
 
   val eq : 'a typ -> 'b typ -> ('a, 'b) eq option
 
-  val parse : string -> (t, R.msg) result
+  val parse : string -> (t, Msg.msg) result
 end
 
 module T = struct
@@ -65,7 +63,7 @@ end
 
 include T
 
-type printable = string * Sexplib.Sexp.t [@@deriving sexp]
+type printable = string * Sexplib0.Sexp.t [@@deriving sexp]
 
 let to_printable (F (_, m, v)) =
   let module F = (val m) in
@@ -77,11 +75,11 @@ let sexp_of_t = sexp_of_field
 
 let create typ m v = F (typ, m, v)
 
-let sum_string s = String.fold_left (fun a c -> a + Char.to_int c) 0 s
+let sum_string s = String.fold_left (fun a c -> a + Char.code c) 0 s
 
 let pp ppf (F (_, m, v)) =
   let module F = (val m) in
-  Format.fprintf ppf "@[<v 1>%s: %a@]" F.name Sexplib.Sexp.pp (F.sexp_of_t v)
+  Format.fprintf ppf "@[<v 1>%s: %a@]" F.name Sexplib0.Sexp.pp_hum (F.sexp_of_t v)
 
 let print (F (_, m, v)) =
   let module F = (val m) in
@@ -106,15 +104,19 @@ let yojson_of_t (F (_, m, v)) =
 let yojson_of_field = yojson_of_t
 
 let parse_raw str =
-  match String.cut ~sep:"=" str with
+  match
+    Option.map
+      (fun i -> String.sub str 0 i, String.sub str (i + 1) (String.length str - i - 1))
+      (String.index_opt str '=')
+  with
   | None ->
-      R.error_msgf "Missing '=' in '%s'" str
+      Msg.errorf "Missing '=' in '%s'" str
   | Some (tag, value) -> (
     match int_of_string_opt tag with
     | None ->
-        R.error_msg "Tag is not an int value"
+        Msg.error "Tag is not an int value"
     | Some tag ->
-        R.ok (tag, value) )
+        Ok (tag, value) )
 
 module type FIELD = sig
   include T
@@ -163,7 +165,7 @@ let field_of_sexp sexp =
   let name, s = printable_of_sexp sexp in
   let m = SMap.find name !field_by_name in
   let module F = (val m : FIELD) in
-  match F.parse F.tag (Sexplib.Sexp.to_string s) with
+  match F.parse F.tag (Sexplib0.Sexp.to_string_hum s) with
   | None ->
       invalid_arg ("field_of_sexp: parse error tag " ^ string_of_int F.tag)
   | Some x ->
@@ -191,19 +193,19 @@ let same_kind (F (typ, _, _) as f1) (F (typ', _, _) as f2) =
     !field_by_name false
 
 let parse str =
-  let open R.Infix in
+  let open Msg.Infix in
   parse_raw str
   >>= fun (tag, v) ->
   match IMap.find_opt tag !field_by_tag with
   | None ->
-      R.error_msgf "Unknown tag %d=%s" tag v
+      Msg.errorf "Unknown tag %d=%s" tag v
   | Some m -> (
       let module F = (val m : FIELD) in
       match F.parse tag v with
       | None ->
-          R.error_msgf "Parse error %d=%s" tag v
+          Msg.errorf "Parse error %d=%s" tag v
       | Some x ->
-          R.ok x )
+          Ok x )
 
 let t_of_yojson = function
   | `Assoc [(name, v)] -> (
@@ -222,8 +224,8 @@ let field_of_yojson = t_of_yojson
 let parser =
   let open Angstrom in
   let lift_f s =
-    let open R.Infix in
-    let chk = String.fold_left (fun a c -> a + Char.to_int c) 1 s in
+    let open Msg.Infix in
+    let chk = String.fold_left (fun a c -> a + Char.code c) 1 s in
     parse s >>| fun t -> (t, chk mod 256)
   in
   lift lift_f @@ take_while1 (fun c -> c <> '\x01') <* char '\x01'
@@ -237,7 +239,7 @@ let add_to_buffer (len, sum) buf (F (_, m, v)) =
   add_char buf '=' ;
   add_string buf v ;
   ( len + String.length tag + String.length v + 1
-  , sum + sum_string tag + Char.to_int '=' + sum_string v )
+  , sum + sum_string tag + Char.code '=' + sum_string v )
 
 let serialize k t (F (_, m, v)) =
   let open Faraday in
@@ -247,7 +249,7 @@ let serialize k t (F (_, m, v)) =
   k
     (fun () -> write_string t tag ; write_char t '=' ; write_string t v)
     (String.length tag + String.length v + 1)
-    (sum_string tag + Char.to_int '=' + sum_string v)
+    (sum_string tag + Char.code '=' + sum_string v)
 
 module Make (T : T) = struct
   include T

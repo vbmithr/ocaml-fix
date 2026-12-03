@@ -3,7 +3,6 @@
    Distributed under the ISC license, see terms at the end of the file.
   ---------------------------------------------------------------------------*)
 
-open Rresult
 
 module Field : module type of Field
 
@@ -20,7 +19,7 @@ and ftree [@@deriving sexp, yojson]
 
 val find : 'a Field.typ -> ftree list -> 'a option
 
-val pp : t Fmt.t
+val pp : Format.formatter -> t -> unit
 
 val create :
      ?version:Fixtypes.Version.t
@@ -34,7 +33,7 @@ val create :
 
 val serialize : Faraday.t -> t -> unit
 
-val of_fields : Field.t list -> (t, R.msg) result
+val of_fields : Field.t list -> (t, Fixtypes.Msg.msg) result
 
 (*---------------------------------------------------------------------------
    Copyright (c) 2019 Vincent Bernardoff

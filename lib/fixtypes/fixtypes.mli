@@ -3,8 +3,22 @@
    Distributed under the ISC license, see terms at the end of the file.
   ---------------------------------------------------------------------------*)
 
-open Rresult
-open Core
+
+(** The error of a parser: a message. *)
+module Msg : sig
+  type msg = [ `Msg of string ]
+  type ('a, 'e) t = ('a, 'e) result
+
+  val error : string -> ('a, [> msg ]) result
+  val errorf : ('a, Format.formatter, unit, ('b, [> msg ]) result) format4 -> 'a
+  val get_exn : ('a, msg) result -> 'a
+  val of_option : none:(unit -> ('a, 'e) result) -> 'a option -> ('a, 'e) result
+
+  module Infix : sig
+    val ( >>= ) : ('a, 'e) result -> ('a -> ('b, 'e) result) -> ('b, 'e) result
+    val ( >>| ) : ('a, 'e) result -> ('a -> 'b) -> ('b, 'e) result
+  end
+end
 
 module Yojsonable : sig
   module type S = sig
@@ -15,11 +29,11 @@ end
 module type IOMIN = sig
   type t
 
-  val t_of_sexp : Sexplib.Sexp.t -> t
+  val t_of_sexp : Sexplib0.Sexp.t -> t
 
-  val sexp_of_t : t -> Sexplib.Sexp.t
+  val sexp_of_t : t -> Sexplib0.Sexp.t
 
-  val parse : string -> (t, R.msg) result
+  val parse : string -> (t, Msg.msg) result
 
   val to_string : t -> string
 end
@@ -33,9 +47,9 @@ module type IO = sig
 
   val parse_exn : string -> t
 
-  val pp_fix : t Fmt.t
+  val pp_fix : Format.formatter -> t -> unit
 
-  val pp_sexp : t Fmt.t
+  val pp_sexp : Format.formatter -> t -> unit
 
   val show : t -> string
 
@@ -44,25 +58,25 @@ end
 module Make (T : IOMIN) : sig
   val parse_exn : string -> T.t
 
-  val pp_fix : T.t Fmt.t
+  val pp_fix : Format.formatter -> T.t -> unit
 
-  val pp_sexp : T.t Fmt.t
+  val pp_sexp : Format.formatter -> T.t -> unit
 end
 
 module Ptime : sig
   include module type of Ptime with type t = Ptime.t and type span = Ptime.span
 
-  include Sexpable.S with type t := t
+  include Base.Sexpable.S with type t := t
 
   include Yojsonable.S with type t := t
 
-  val date_of_sexp : Sexp.t -> date
+  val date_of_sexp : Sexplib0.Sexp.t -> date
 
-  val sexp_of_date : date -> Sexp.t
+  val sexp_of_date : date -> Sexplib0.Sexp.t
 
-  val time_of_sexp : Sexp.t -> time
+  val time_of_sexp : Sexplib0.Sexp.t -> time
 
-  val sexp_of_time : time -> Sexp.t
+  val sexp_of_time : time -> Sexplib0.Sexp.t
 
   val date_of_yojson : Yojson.Safe.t -> date
 
@@ -78,7 +92,7 @@ module Date : IO with type t := Ptime.date
 module TZTimeOnly : IO with type t := Ptime.time
 
 module UTCTimestamp : sig
-  val parse : string -> (Ptime.t, R.msg) result
+  val parse : string -> (Ptime.t, Msg.msg) result
 
   val parse_exn : string -> Ptime.t
 
@@ -340,11 +354,9 @@ module SecurityType : sig
     | Repo
     | FutureCombo (* extension, not in the FIX spec: Deribit combos *)
     | OptionCombo
-  [@@deriving sexp, yojson]
+  [@@deriving sexp, hash, compare, yojson]
 
   include IO with type t := t
-
-  include Hashable.S with type t := t
 end
 
 module QtyType : sig
