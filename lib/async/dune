@@ -1,0 +1,7 @@
+(library
+ (name fix_async)
+ (public_name fix-async)
+ (preprocess
+  (pps ppx_sexp_conv ppx_bin_prot))
+ (libraries  fix logs logs-async core async angstrom-async
+   faraday-async async-uri))

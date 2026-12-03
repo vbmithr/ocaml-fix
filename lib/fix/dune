@@ -1,0 +1,6 @@
+(library
+ (name fix)
+ (public_name fix)
+ (preprocess
+  (pps ppx_sexp_conv ppx_yojson_conv ppx_bin_prot))
+ (libraries fixtypes rresult astring ptime sexplib angstrom faraday))

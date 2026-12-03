@@ -7,37 +7,33 @@ open Rresult
 
 module Field : module type of Field
 
-type t = {
-  version : Fixtypes.Version.t ;
-  typ : Fixtypes.MsgType.t ;
-  sid : string ;
-  tid : string ;
-  seqnum : int ;
-  ts : Ptime.t option ;
-  fields : Field.Set.t ;
-  groups : (Field.t * Field.field list list) option ;
-} [@@deriving sexp,yojson]
+type t =
+  { version: Fixtypes.Version.t
+  ; typ: Fixtypes.MsgType.t
+  ; sid: string
+  ; tid: string
+  ; seqnum: int
+  ; ts: Ptime.t option
+  ; ftrees: ftree list }
+
+and ftree [@@deriving sexp, yojson]
+
+val find : 'a Field.typ -> ftree list -> 'a option
 
 val pp : t Fmt.t
-val create :
-  ?version:Fixtypes.Version.t ->
-  ?ts:Ptime.t ->
-  ?sid:string ->
-  ?tid:string ->
-  ?seqnum:int ->
-  ?fields:Field.t list ->
-  ?groups:(Field.t * Field.t list list) ->
-  Fixtypes.MsgType.t -> t
 
-val heartbeat :
-  ?version:Fixtypes.Version.t ->
-  ?ts:Ptime.t ->
-  ?sid:string ->
-  ?tid:string ->
-  ?seqnum:int ->
-  ?testReqID:string -> unit -> t
+val create :
+     ?version:Fixtypes.Version.t
+  -> ?ts:Ptime.t
+  -> ?sid:string
+  -> ?tid:string
+  -> ?seqnum:int
+  -> ?fields:Field.t list
+  -> Fixtypes.MsgType.t
+  -> t
 
 val serialize : Faraday.t -> t -> unit
+
 val of_fields : Field.t list -> (t, R.msg) result
 
 (*---------------------------------------------------------------------------
