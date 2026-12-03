@@ -1,6 +1,6 @@
 (lang dune 3.17)
 
-(name fix)
+(name fixprotocol)
 
 (formatting disabled)
 
@@ -42,7 +42,7 @@
   (alcotest :with-test)))
 
 (package
- (name fix)
+ (name fixprotocol)
  (synopsis "FIX protocol: create, parse and serialize fields and messages")
  (description
   "Builds FIX fields and messages from the standard tags, parses them from a stream with angstrom and serializes them with faraday.")
@@ -70,7 +70,7 @@
   (ocaml
    (>= 4.14))
   dune
-  fix
+  fixprotocol
   ppx_sexp_conv
   ppx_bin_prot
   core

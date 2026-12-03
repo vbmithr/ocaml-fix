@@ -6,7 +6,7 @@
 open Core
 open Async
 module Time_ns = Time_ns_unix
-open Fix
+open Fixprotocol
 open Fix_async_raw
 
 module BoundedIntMap : sig
@@ -37,15 +37,15 @@ end
 
 module State = struct
   type t =
-    { r: Fix.t Pipe.Reader.t
-    ; w: Fix.t Pipe.Writer.t
+    { r: Fixprotocol.t Pipe.Reader.t
+    ; w: Fixprotocol.t Pipe.Writer.t
     ; sid: string
     ; tid: string
     ; version: Fixtypes.Version.t
     ; closed: unit Ivar.t
     ; condition: status Condition.t
     ; mutable status: status
-    ; mutable history: Fix.t BoundedIntMap.t
+    ; mutable history: Fixprotocol.t BoundedIntMap.t
     ; mutable last_received: Time_ns.t
     ; mutable last_sent: Time_ns.t
     ; mutable count: int }
@@ -73,7 +73,7 @@ module State = struct
 end
 
 let reject ?reason:_ ?text:_ rsn =
-  Fix.create ~fields:[Field.RefSeqNum.create rsn] Fixtypes.MsgType.Reject
+  Fixprotocol.create ~fields:[Field.RefSeqNum.create rsn] Fixtypes.MsgType.Reject
 
 let ptime_of_time_ns t =
   Option.value_exn
@@ -88,7 +88,7 @@ let logon ?ts ~heartbeat ~logon_fields () =
     Field.HeartBtInt.create (Time_ns.Span.to_int_sec heartbeat) :: logon_fields
   in
   let ts = Option.map ts ~f:ptime_of_time_ns in
-  Fix.create ?ts ~fields Fixtypes.MsgType.Logon
+  Fixprotocol.create ?ts ~fields Fixtypes.MsgType.Logon
 
 let send_msg ({State.count; w; version; sid; tid; status; _} as st) msg =
   match (status, msg.typ) with
@@ -129,7 +129,7 @@ let filter_messages st w of_fix m =
       Deferred.unit
   | Reject, _ | Logout, _ ->
       Log.debug (fun m -> m "Logout request received") ;
-      send_msg st (Fix.create Fixtypes.MsgType.Logout)
+      send_msg st (Fixprotocol.create Fixtypes.MsgType.Logout)
       >>= fun () ->
       st.status <- Closed ;
       Pipe.close w ;
@@ -141,17 +141,17 @@ let filter_messages st w of_fix m =
       Deferred.unit
   | TestRequest, Authenticated ->
       let fields =
-        match Fix.find Field.TestReqID m.ftrees with
+        match Fixprotocol.find Field.TestReqID m.ftrees with
         | None ->
             []
         | Some a ->
             [Field.TestReqID.create a]
       in
-      send_msg st (Fix.create ~fields Fixtypes.MsgType.Heartbeat)
+      send_msg st (Fixprotocol.create ~fields Fixtypes.MsgType.Heartbeat)
   | ResendRequest, Authenticated -> (
       (* TODO implement *)
-      let bsn = Fix.find Field.BeginSeqNo m.ftrees in
-      let esn = Fix.find Field.EndSeqNo m.ftrees in
+      let bsn = Fixprotocol.find Field.BeginSeqNo m.ftrees in
+      let esn = Fixprotocol.find Field.EndSeqNo m.ftrees in
       match (bsn, esn) with
       | Some _, Some _ ->
           send_msg st (reject m.seqnum)
@@ -190,9 +190,9 @@ let watchdog ?(txTime = Time_ns.Span.of_int_sec 3)
     Pipe.close st.w ;
     Deferred.unit )
   else if Span.(span_last_sent > heartbeat) then
-    send_msg st (Fix.create Fixtypes.MsgType.Heartbeat)
+    send_msg st (Fixprotocol.create Fixtypes.MsgType.Heartbeat)
   else if Span.(span_last_received > heartbeat + txTime) then
-    send_msg st (Fix.create Fixtypes.MsgType.TestRequest)
+    send_msg st (Fixprotocol.create Fixtypes.MsgType.TestRequest)
   else Deferred.unit
 
 let cleanup st client_read client_write =
@@ -206,7 +206,7 @@ let cleanup st client_read client_write =
       Pipe.close client_write ;
       Pipe.close_read client_read ;
       Deferred.unit ) ;
-    send_msg st (Fix.create Fixtypes.MsgType.Logout)
+    send_msg st (Fixprotocol.create Fixtypes.MsgType.Logout)
   in
   match st.status with
   | Closing | Closed ->

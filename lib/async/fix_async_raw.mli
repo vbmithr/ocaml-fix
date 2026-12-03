@@ -1,5 +1,5 @@
 open Async
-open Fix
+open Fixprotocol
 
 module Log : Logs.LOG
 

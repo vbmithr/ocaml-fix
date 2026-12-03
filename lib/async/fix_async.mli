@@ -5,7 +5,7 @@
 
 open Core
 open Async
-open Fix
+open Fixprotocol
 
 val ptime_of_time_ns : Time_ns.t -> Ptime.t
 
@@ -19,8 +19,8 @@ val connect :
   -> sid:string
   -> tid:string
   -> version:Fixtypes.Version.t
-  -> of_fix:(Fix.t -> 'r)
-  -> to_fix:('w -> Fix.t)
+  -> of_fix:(Fixprotocol.t -> 'r)
+  -> to_fix:('w -> Fixprotocol.t)
   -> Uri.t
   -> ('r, 'w) t Deferred.t
 
@@ -32,8 +32,8 @@ val with_connection :
   -> sid:string
   -> tid:string
   -> version:Fixtypes.Version.t
-  -> of_fix:(Fix.t -> 'r)
-  -> to_fix:('w -> Fix.t)
+  -> of_fix:(Fixprotocol.t -> 'r)
+  -> to_fix:('w -> Fixprotocol.t)
   -> f:('r Pipe.Reader.t -> 'w Pipe.Writer.t -> 'a Deferred.t)
   -> Uri.t
   -> 'a Deferred.t

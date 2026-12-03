@@ -11,7 +11,7 @@ bug-reports: "https://github.com/vbmithr/ocaml-fix/issues"
 depends: [
   "ocaml" {>= "4.14"}
   "dune" {>= "3.17"}
-  "fix"
+  "fixprotocol"
   "ppx_sexp_conv"
   "ppx_bin_prot"
   "core"

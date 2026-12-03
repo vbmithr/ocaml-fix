@@ -1,7 +1,7 @@
 open Rresult
 open Core
 open Async
-open Fix
+open Fixprotocol
 
 let src = Logs.Src.create "fix.async"
 
@@ -40,7 +40,7 @@ let parse_f fields msg_write = function
           in
           if chk <> chk' mod 256 then failwith "checksum failed"
           else
-            match Fix.of_fields (List.rev_map !fields ~f:fst) with
+            match Fixprotocol.of_fields (List.rev_map !fields ~f:fst) with
             | Error _ as e ->
                 R.failwith_error_msg e
             | Ok msg ->
@@ -53,10 +53,10 @@ let mk_client_write ~monitor w =
       Scheduler.within' ~monitor (fun () ->
           Pipe.iter r ~f:(fun msg ->
               let stream = Faraday.create 256 in
-              Fix.serialize stream msg ;
+              Fixprotocol.serialize stream msg ;
               Faraday.close stream ;
               flush stream w
-              >>= fun () -> Log_async.debug (fun m -> m "-> %a" Fix.pp msg) ) ) )
+              >>= fun () -> Log_async.debug (fun m -> m "-> %a" Fixprotocol.pp msg) ) ) )
 
 let mk_client_read ~monitor r =
   Pipe.create_reader ~close_on_exception:false (fun w ->
