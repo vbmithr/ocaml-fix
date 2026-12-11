@@ -14,7 +14,7 @@ type (_, _) eq = Eq : ('a, 'a) eq
 type _ typ = ..
 
 module type T = sig
-  type t [@@deriving sexp, yojson]
+  type t [@@deriving sexp]
 
   val t : t typ
 
@@ -32,11 +32,7 @@ end
 type field = F : 'a typ * (module T with type t = 'a) * 'a -> field
 [@@deriving sexp]
 
-val yojson_of_field : field -> Yojson.Safe.t
-
-val field_of_yojson : Yojson.Safe.t -> field
-
-type t = field [@@deriving sexp, yojson]
+type t = field [@@deriving sexp]
 
 val compare : t -> t -> int
 
@@ -83,8 +79,6 @@ module type FIELD = sig
   val find : 'a typ -> field -> 'a option
 
   val parse : int -> string -> field option
-
-  val parse_yojson : string -> Yojson.Safe.t -> field option
 end
 
 val register_field : (module FIELD) -> unit

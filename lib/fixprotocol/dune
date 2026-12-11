@@ -2,5 +2,5 @@
  (name fixprotocol)
  (public_name fixprotocol)
  (preprocess
-  (pps ppx_sexp_conv ppx_yojson_conv ppx_bin_prot))
+  (pps ppx_sexp_conv ppx_bin_prot))
  (libraries fixtypes ptime sexplib0 angstrom faraday))

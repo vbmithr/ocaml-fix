@@ -4,7 +4,6 @@
   ---------------------------------------------------------------------------*)
 
 open Sexplib0.Sexp_conv
-open Ppx_yojson_conv_lib.Yojson_conv
 open Fixtypes
 module ISet = Set.Make (Int)
 module IMap = Map.Make (Int)
@@ -29,7 +28,7 @@ type _ typ = ..
 type (_, _) eq = Eq : ('a, 'a) eq
 
 module type T = sig
-  type t [@@deriving sexp, yojson]
+  type t [@@deriving sexp]
 
   val t : t typ
 
@@ -97,12 +96,6 @@ let value (F (_, m, x)) =
   let module F = (val m) in
   Format.asprintf "%a" F.pp x
 
-let yojson_of_t (F (_, m, v)) =
-  let module F = (val m) in
-  `Assoc [(F.name, F.yojson_of_t v)]
-
-let yojson_of_field = yojson_of_t
-
 let parse_raw str =
   match
     Option.map
@@ -126,8 +119,6 @@ module type FIELD = sig
   val find : 'a typ -> field -> 'a option
 
   val parse : int -> string -> field option
-
-  val parse_yojson : string -> Yojson.Safe.t -> field option
 end
 
 let field_by_name = ref SMap.empty
@@ -207,20 +198,6 @@ let parse str =
       | Some x ->
           Ok x )
 
-let t_of_yojson = function
-  | `Assoc [(name, v)] -> (
-      let m = SMap.find name !field_by_name in
-      let module F = (val m : FIELD) in
-      match F.parse_yojson name v with
-      | None ->
-          Format.kasprintf invalid_arg "Unknown %s %a" name Yojson.Safe.pp v
-      | Some x ->
-          x )
-  | #Yojson.Safe.t ->
-      invalid_arg "Not a json object"
-
-let field_of_yojson = t_of_yojson
-
 let parser =
   let open Angstrom in
   let lift_f s =
@@ -266,16 +243,12 @@ module Make (T : T) = struct
         Some (F (T.t, (module T), v))
     | _ ->
         None
-
-  let parse_yojson name' v =
-    let v = T.t_of_yojson v in
-    if name' = name then Some (F (T.t, (module T), v)) else None
 end
 
 type _ typ += Account : string typ
 
 module Account = Make (struct
-  type t = string [@@deriving sexp, yojson]
+  type t = string [@@deriving sexp]
 
   let t = Account
 
@@ -296,7 +269,7 @@ let () = register_field (module Account)
 type _ typ += BeginString : Version.t typ
 
 module BeginString = Make (struct
-  type t = Version.t [@@deriving sexp, yojson]
+  type t = Version.t [@@deriving sexp]
 
   let t = BeginString
 
@@ -318,7 +291,7 @@ let () = register_field (module BeginString)
 type _ typ += BodyLength : int typ
 
 module BodyLength = Make (struct
-  type t = int [@@deriving sexp, yojson]
+  type t = int [@@deriving sexp]
 
   let t = BodyLength
 
@@ -339,7 +312,7 @@ let () = register_field (module BodyLength)
 type _ typ += CheckSum : string typ
 
 module CheckSum = Make (struct
-  type t = string [@@deriving sexp, yojson]
+  type t = string [@@deriving sexp]
 
   let t = CheckSum
 
@@ -360,7 +333,7 @@ let () = register_field (module CheckSum)
 type _ typ += ClOrdID : string typ
 
 module ClOrdID = Make (struct
-  type t = string [@@deriving sexp, yojson]
+  type t = string [@@deriving sexp]
 
   let t = ClOrdID
 
@@ -381,7 +354,7 @@ let () = register_field (module ClOrdID)
 type _ typ += OrigClOrdID : string typ
 
 module OrigClOrdID = Make (struct
-  type t = string [@@deriving sexp, yojson]
+  type t = string [@@deriving sexp]
 
   let t = OrigClOrdID
 
@@ -403,7 +376,7 @@ let () = register_field (module OrigClOrdID)
 type _ typ += HandlInst : HandlInst.t typ
 
 module HandlInst = Make (struct
-  type t = HandlInst.t [@@deriving sexp, yojson]
+  type t = HandlInst.t [@@deriving sexp]
 
   let t = HandlInst
 
@@ -424,7 +397,7 @@ let () = register_field (module HandlInst)
 type _ typ += TimeInForce : TimeInForce.t typ
 
 module TimeInForce = Make (struct
-  type t = TimeInForce.t [@@deriving sexp, yojson]
+  type t = TimeInForce.t [@@deriving sexp]
 
   let t = TimeInForce
 
@@ -446,7 +419,7 @@ let () = register_field (module TimeInForce)
 type _ typ += ExecType : ExecType.t typ
 
 module ExecType = Make (struct
-  type t = ExecType.t [@@deriving sexp, yojson]
+  type t = ExecType.t [@@deriving sexp]
 
   let t = ExecType
 
@@ -467,7 +440,7 @@ let () = register_field (module ExecType)
 type _ typ += MsgType : Fixtypes.MsgType.t typ
 
 module MsgType = Make (struct
-  type t = Fixtypes.MsgType.t [@@deriving sexp, yojson]
+  type t = Fixtypes.MsgType.t [@@deriving sexp]
 
   let t = MsgType
 
@@ -488,7 +461,7 @@ let () = register_field (module MsgType)
 type _ typ += RefMsgType : Fixtypes.MsgType.t typ
 
 module RefMsgType = Make (struct
-  type t = Fixtypes.MsgType.t [@@deriving sexp, yojson]
+  type t = Fixtypes.MsgType.t [@@deriving sexp]
 
   let t = RefMsgType
 
@@ -509,7 +482,7 @@ let () = register_field (module RefMsgType)
 type _ typ += SendingTime : Ptime.t typ
 
 module SendingTime = Make (struct
-  type t = Ptime.t [@@deriving sexp, yojson]
+  type t = Ptime.t [@@deriving sexp]
 
   let t = SendingTime
 
@@ -531,7 +504,7 @@ let () = register_field (module SendingTime)
 type _ typ += TransactTime : Ptime.t typ
 
 module TransactTime = Make (struct
-  type t = Ptime.t [@@deriving sexp, yojson]
+  type t = Ptime.t [@@deriving sexp]
 
   let t = TransactTime
 
@@ -553,7 +526,7 @@ let () = register_field (module TransactTime)
 type _ typ += MDEntryDate : Ptime.t typ
 
 module MDEntryDate = Make (struct
-  type t = Ptime.t [@@deriving sexp, yojson]
+  type t = Ptime.t [@@deriving sexp]
 
   let t = MDEntryDate
 
@@ -575,7 +548,7 @@ let () = register_field (module MDEntryDate)
 type _ typ += IssueDate : Ptime.t typ
 
 module IssueDate = Make (struct
-  type t = Ptime.t [@@deriving sexp, yojson]
+  type t = Ptime.t [@@deriving sexp]
 
   let t = IssueDate
 
@@ -596,7 +569,7 @@ let () = register_field (module IssueDate)
 type _ typ += MaturityDate : Ptime.date typ
 
 module MaturityDate = Make (struct
-  type t = Ptime.date [@@deriving sexp, yojson]
+  type t = Ptime.date [@@deriving sexp]
 
   let t = MaturityDate
 
@@ -618,7 +591,7 @@ let () = register_field (module MaturityDate)
 type _ typ += MaturityTime : Ptime.time typ
 
 module MaturityTime = Make (struct
-  type t = Ptime.time [@@deriving sexp, yojson]
+  type t = Ptime.time [@@deriving sexp]
 
   let t = MaturityTime
 
@@ -640,7 +613,7 @@ let () = register_field (module MaturityTime)
 type _ typ += SenderCompID : string typ
 
 module SenderCompID = Make (struct
-  type t = string [@@deriving sexp, yojson]
+  type t = string [@@deriving sexp]
 
   let t = SenderCompID
 
@@ -662,7 +635,7 @@ let () = register_field (module SenderCompID)
 type _ typ += TargetCompID : string typ
 
 module TargetCompID = Make (struct
-  type t = string [@@deriving sexp, yojson]
+  type t = string [@@deriving sexp]
 
   let t = TargetCompID
 
@@ -684,7 +657,7 @@ let () = register_field (module TargetCompID)
 type _ typ += MsgSeqNum : int typ
 
 module MsgSeqNum = Make (struct
-  type t = int [@@deriving sexp, yojson]
+  type t = int [@@deriving sexp]
 
   let t = MsgSeqNum
 
@@ -705,7 +678,7 @@ let () = register_field (module MsgSeqNum)
 type _ typ += RefSeqNum : int typ
 
 module RefSeqNum = Make (struct
-  type t = int [@@deriving sexp, yojson]
+  type t = int [@@deriving sexp]
 
   let t = RefSeqNum
 
@@ -726,7 +699,7 @@ let () = register_field (module RefSeqNum)
 type _ typ += SessionRejectReason : int typ
 
 module SessionRejectReason = Make (struct
-  type t = int [@@deriving sexp, yojson]
+  type t = int [@@deriving sexp]
 
   let t = SessionRejectReason
 
@@ -752,7 +725,7 @@ let () = register_field (module SessionRejectReason)
 type _ typ += RawData : string typ
 
 module RawData = Make (struct
-  type t = string [@@deriving sexp, yojson]
+  type t = string [@@deriving sexp]
 
   let t = RawData
 
@@ -773,7 +746,7 @@ let () = register_field (module RawData)
 type _ typ += Username : string typ
 
 module Username = Make (struct
-  type t = string [@@deriving sexp, yojson]
+  type t = string [@@deriving sexp]
 
   let t = Username
 
@@ -794,7 +767,7 @@ let () = register_field (module Username)
 type _ typ += Password : string typ
 
 module Password = Make (struct
-  type t = string [@@deriving sexp, yojson]
+  type t = string [@@deriving sexp]
 
   let t = Password
 
@@ -815,7 +788,7 @@ let () = register_field (module Password)
 type _ typ += Text : string typ
 
 module Text = Make (struct
-  type t = string [@@deriving sexp, yojson]
+  type t = string [@@deriving sexp]
 
   let t = Text
 
@@ -836,7 +809,7 @@ let () = register_field (module Text)
 type _ typ += TestReqID : string typ
 
 module TestReqID = Make (struct
-  type t = string [@@deriving sexp, yojson]
+  type t = string [@@deriving sexp]
 
   let t = TestReqID
 
@@ -857,7 +830,7 @@ let () = register_field (module TestReqID)
 type _ typ += UserRequestID : string typ
 
 module UserRequestID = Make (struct
-  type t = string [@@deriving sexp, yojson]
+  type t = string [@@deriving sexp]
 
   let t = UserRequestID
 
@@ -879,7 +852,7 @@ let () = register_field (module UserRequestID)
 type _ typ += HeartBtInt : int typ
 
 module HeartBtInt = Make (struct
-  type t = int [@@deriving sexp, yojson]
+  type t = int [@@deriving sexp]
 
   let t = HeartBtInt
 
@@ -900,7 +873,7 @@ let () = register_field (module HeartBtInt)
 type _ typ += BeginSeqNo : int typ
 
 module BeginSeqNo = Make (struct
-  type t = int [@@deriving sexp, yojson]
+  type t = int [@@deriving sexp]
 
   let t = BeginSeqNo
 
@@ -921,7 +894,7 @@ let () = register_field (module BeginSeqNo)
 type _ typ += EndSeqNo : int typ
 
 module EndSeqNo = Make (struct
-  type t = int [@@deriving sexp, yojson]
+  type t = int [@@deriving sexp]
 
   let t = EndSeqNo
 
@@ -942,7 +915,7 @@ let () = register_field (module EndSeqNo)
 type _ typ += SecurityReqID : string typ
 
 module SecurityReqID = Make (struct
-  type t = string [@@deriving sexp, yojson]
+  type t = string [@@deriving sexp]
 
   let t = SecurityReqID
 
@@ -964,7 +937,7 @@ let () = register_field (module SecurityReqID)
 type _ typ += EncryptMethod : EncryptMethod.t typ
 
 module EncryptMethod = Make (struct
-  type t = EncryptMethod.t [@@deriving sexp, yojson]
+  type t = EncryptMethod.t [@@deriving sexp]
 
   let t = EncryptMethod
 
@@ -986,7 +959,7 @@ let () = register_field (module EncryptMethod)
 type _ typ += SecurityListRequestType : SecurityListRequestType.t typ
 
 module SecurityListRequestType = Make (struct
-  type t = SecurityListRequestType.t [@@deriving sexp, yojson]
+  type t = SecurityListRequestType.t [@@deriving sexp]
 
   let t = SecurityListRequestType
 
@@ -1012,7 +985,7 @@ let () = register_field (module SecurityListRequestType)
 type _ typ += UserRequestType : UserRequestType.t typ
 
 module UserRequestType = Make (struct
-  type t = UserRequestType.t [@@deriving sexp, yojson]
+  type t = UserRequestType.t [@@deriving sexp]
 
   let t = UserRequestType
 
@@ -1034,7 +1007,7 @@ let () = register_field (module UserRequestType)
 type _ typ += UserStatus : UserStatus.t typ
 
 module UserStatus = Make (struct
-  type t = UserStatus.t [@@deriving sexp, yojson]
+  type t = UserStatus.t [@@deriving sexp]
 
   let t = UserStatus
 
@@ -1055,7 +1028,7 @@ let () = register_field (module UserStatus)
 type _ typ += SecurityResponseID : string typ
 
 module SecurityResponseID = Make (struct
-  type t = string [@@deriving sexp, yojson]
+  type t = string [@@deriving sexp]
 
   let t = SecurityResponseID
 
@@ -1081,7 +1054,7 @@ let () = register_field (module SecurityResponseID)
 type _ typ += SecurityRequestResult : SecurityRequestResult.t typ
 
 module SecurityRequestResult = Make (struct
-  type t = SecurityRequestResult.t [@@deriving sexp, yojson]
+  type t = SecurityRequestResult.t [@@deriving sexp]
 
   let t = SecurityRequestResult
 
@@ -1107,7 +1080,7 @@ let () = register_field (module SecurityRequestResult)
 type _ typ += NoRelatedSym : int typ
 
 module NoRelatedSym = Make (struct
-  type t = int [@@deriving sexp, yojson]
+  type t = int [@@deriving sexp]
 
   let t = NoRelatedSym
 
@@ -1129,7 +1102,7 @@ let () = register_field (module NoRelatedSym)
 type _ typ += MDReqID : string typ
 
 module MDReqID = Make (struct
-  type t = string [@@deriving sexp, yojson]
+  type t = string [@@deriving sexp]
 
   let t = MDReqID
 
@@ -1150,7 +1123,7 @@ let () = register_field (module MDReqID)
 type _ typ += MassStatusReqID : string typ
 
 module MassStatusReqID = Make (struct
-  type t = string [@@deriving sexp, yojson]
+  type t = string [@@deriving sexp]
 
   let t = MassStatusReqID
 
@@ -1172,7 +1145,7 @@ let () = register_field (module MassStatusReqID)
 type _ typ += PosType : PosType.t typ
 
 module PosType = Make (struct
-  type t = PosType.t [@@deriving sexp, yojson]
+  type t = PosType.t [@@deriving sexp]
 
   let t = PosType
 
@@ -1193,7 +1166,7 @@ let () = register_field (module PosType)
 type _ typ += PosReqID : string typ
 
 module PosReqID = Make (struct
-  type t = string [@@deriving sexp, yojson]
+  type t = string [@@deriving sexp]
 
   let t = PosReqID
 
@@ -1214,7 +1187,7 @@ let () = register_field (module PosReqID)
 type _ typ += PosMaintRptID : string typ
 
 module PosMaintRptID = Make (struct
-  type t = string [@@deriving sexp, yojson]
+  type t = string [@@deriving sexp]
 
   let t = PosMaintRptID
 
@@ -1236,7 +1209,7 @@ let () = register_field (module PosMaintRptID)
 type _ typ += PosReqType : PosReqType.t typ
 
 module PosReqType = Make (struct
-  type t = PosReqType.t [@@deriving sexp, yojson]
+  type t = PosReqType.t [@@deriving sexp]
 
   let t = PosReqType
 
@@ -1257,7 +1230,7 @@ let () = register_field (module PosReqType)
 type _ typ += MassStatusReqType : MassStatusReqType.t typ
 
 module MassStatusReqType = Make (struct
-  type t = MassStatusReqType.t [@@deriving sexp, yojson]
+  type t = MassStatusReqType.t [@@deriving sexp]
 
   let t = MassStatusReqType
 
@@ -1283,7 +1256,7 @@ let () = register_field (module MassStatusReqType)
 type _ typ += PosReqResult : PosReqResult.t typ
 
 module PosReqResult = Make (struct
-  type t = PosReqResult.t [@@deriving sexp, yojson]
+  type t = PosReqResult.t [@@deriving sexp]
 
   let t = PosReqResult
 
@@ -1305,7 +1278,7 @@ let () = register_field (module PosReqResult)
 type _ typ += SubscriptionRequestType : SubscriptionRequestType.t typ
 
 module SubscriptionRequestType = Make (struct
-  type t = SubscriptionRequestType.t [@@deriving sexp, yojson]
+  type t = SubscriptionRequestType.t [@@deriving sexp]
 
   let t = SubscriptionRequestType
 
@@ -1331,7 +1304,7 @@ let () = register_field (module SubscriptionRequestType)
 type _ typ += RefTagID : int typ
 
 module RefTagID = Make (struct
-  type t = int [@@deriving sexp, yojson]
+  type t = int [@@deriving sexp]
 
   let t = RefTagID
 
@@ -1352,7 +1325,7 @@ let () = register_field (module RefTagID)
 type _ typ += MarketDepth : int typ
 
 module MarketDepth = Make (struct
-  type t = int [@@deriving sexp, yojson]
+  type t = int [@@deriving sexp]
 
   let t = MarketDepth
 
@@ -1374,7 +1347,7 @@ let () = register_field (module MarketDepth)
 type _ typ += MDUpdateType : MDUpdateType.t typ
 
 module MDUpdateType = Make (struct
-  type t = MDUpdateType.t [@@deriving sexp, yojson]
+  type t = MDUpdateType.t [@@deriving sexp]
 
   let t = MDUpdateType
 
@@ -1396,7 +1369,7 @@ let () = register_field (module MDUpdateType)
 type _ typ += MDUpdateAction : MDUpdateAction.t typ
 
 module MDUpdateAction = Make (struct
-  type t = MDUpdateAction.t [@@deriving sexp, yojson]
+  type t = MDUpdateAction.t [@@deriving sexp]
 
   let t = MDUpdateAction
 
@@ -1418,7 +1391,7 @@ let () = register_field (module MDUpdateAction)
 type _ typ += OrdStatus : OrdStatus.t typ
 
 module OrdStatus = Make (struct
-  type t = OrdStatus.t [@@deriving sexp, yojson]
+  type t = OrdStatus.t [@@deriving sexp]
 
   let t = OrdStatus
 
@@ -1439,7 +1412,7 @@ let () = register_field (module OrdStatus)
 type _ typ += MiscFeeCurr : string typ
 
 module MiscFeeCurr = Make (struct
-  type t = string [@@deriving sexp, yojson]
+  type t = string [@@deriving sexp]
 
   let t = MiscFeeCurr
 
@@ -1461,7 +1434,7 @@ let () = register_field (module MiscFeeCurr)
 type _ typ += MiscFeeType : MiscFeeType.t typ
 
 module MiscFeeType = Make (struct
-  type t = MiscFeeType.t [@@deriving sexp, yojson]
+  type t = MiscFeeType.t [@@deriving sexp]
 
   let t = MiscFeeType
 
@@ -1483,7 +1456,7 @@ let () = register_field (module MiscFeeType)
 type _ typ += MiscFeeBasis : MiscFeeBasis.t typ
 
 module MiscFeeBasis = Make (struct
-  type t = MiscFeeBasis.t [@@deriving sexp, yojson]
+  type t = MiscFeeBasis.t [@@deriving sexp]
 
   let t = MiscFeeBasis
 
@@ -1505,7 +1478,7 @@ let () = register_field (module MiscFeeBasis)
 type _ typ += CxlRejReason : CxlRejReason.t typ
 
 module CxlRejReason = Make (struct
-  type t = CxlRejReason.t [@@deriving sexp, yojson]
+  type t = CxlRejReason.t [@@deriving sexp]
 
   let t = CxlRejReason
 
@@ -1527,7 +1500,7 @@ let () = register_field (module CxlRejReason)
 type _ typ += CxlRejResponseTo : CxlRejResponseTo.t typ
 
 module CxlRejResponseTo = Make (struct
-  type t = CxlRejResponseTo.t [@@deriving sexp, yojson]
+  type t = CxlRejResponseTo.t [@@deriving sexp]
 
   let t = CxlRejResponseTo
 
@@ -1553,7 +1526,7 @@ let () = register_field (module CxlRejResponseTo)
 type _ typ += NoMDEntryTypes : int typ
 
 module NoMDEntryTypes = Make (struct
-  type t = int [@@deriving sexp, yojson]
+  type t = int [@@deriving sexp]
 
   let t = NoMDEntryTypes
 
@@ -1575,7 +1548,7 @@ let () = register_field (module NoMDEntryTypes)
 type _ typ += NoMDEntries : int typ
 
 module NoMDEntries = Make (struct
-  type t = int [@@deriving sexp, yojson]
+  type t = int [@@deriving sexp]
 
   let t = NoMDEntries
 
@@ -1597,7 +1570,7 @@ let () = register_field (module NoMDEntries)
 type _ typ += MDEntryType : MDEntryType.t typ
 
 module MDEntryType = Make (struct
-  type t = MDEntryType.t [@@deriving sexp, yojson]
+  type t = MDEntryType.t [@@deriving sexp]
 
   let t = MDEntryType
 
@@ -1619,7 +1592,7 @@ let () = register_field (module MDEntryType)
 type _ typ += NoOrders : int typ
 
 module NoOrders = Make (struct
-  type t = int [@@deriving sexp, yojson]
+  type t = int [@@deriving sexp]
 
   let t = NoOrders
 
@@ -1640,7 +1613,7 @@ let () = register_field (module NoOrders)
 type _ typ += NoPositions : int typ
 
 module NoPositions = Make (struct
-  type t = int [@@deriving sexp, yojson]
+  type t = int [@@deriving sexp]
 
   let t = NoPositions
 
@@ -1662,7 +1635,7 @@ let () = register_field (module NoPositions)
 type _ typ += NoFills : int typ
 
 module NoFills = Make (struct
-  type t = int [@@deriving sexp, yojson]
+  type t = int [@@deriving sexp]
 
   let t = NoFills
 
@@ -1683,7 +1656,7 @@ let () = register_field (module NoFills)
 type _ typ += TotNumReports : int typ
 
 module TotNumReports = Make (struct
-  type t = int [@@deriving sexp, yojson]
+  type t = int [@@deriving sexp]
 
   let t = TotNumReports
 
@@ -1705,7 +1678,7 @@ let () = register_field (module TotNumReports)
 type _ typ += NoMiscFees : int typ
 
 module NoMiscFees = Make (struct
-  type t = int [@@deriving sexp, yojson]
+  type t = int [@@deriving sexp]
 
   let t = NoMiscFees
 
@@ -1726,7 +1699,7 @@ let () = register_field (module NoMiscFees)
 type _ typ += TradeID : string typ
 
 module TradeID = Make (struct
-  type t = string [@@deriving sexp, yojson]
+  type t = string [@@deriving sexp]
 
   let t = TradeID
 
@@ -1747,7 +1720,7 @@ let () = register_field (module TradeID)
 type _ typ += FillExecID : string typ
 
 module FillExecID = Make (struct
-  type t = string [@@deriving sexp, yojson]
+  type t = string [@@deriving sexp]
 
   let t = FillExecID
 
@@ -1768,7 +1741,7 @@ let () = register_field (module FillExecID)
 type _ typ += RawDataLength : int typ
 
 module RawDataLength = Make (struct
-  type t = int [@@deriving sexp, yojson]
+  type t = int [@@deriving sexp]
 
   let t = RawDataLength
 
@@ -1790,7 +1763,7 @@ let () = register_field (module RawDataLength)
 type _ typ += FillLiquidityInd : int typ
 
 module FillLiquidityInd = Make (struct
-  type t = int [@@deriving sexp, yojson]
+  type t = int [@@deriving sexp]
 
   let t = FillLiquidityInd
 
@@ -1816,7 +1789,7 @@ let () = register_field (module FillLiquidityInd)
 type _ typ += ExecID : string typ
 
 module ExecID = Make (struct
-  type t = string [@@deriving sexp, yojson]
+  type t = string [@@deriving sexp]
 
   let t = ExecID
 
@@ -1837,7 +1810,7 @@ let () = register_field (module ExecID)
 type _ typ += OrderID : string typ
 
 module OrderID = Make (struct
-  type t = string [@@deriving sexp, yojson]
+  type t = string [@@deriving sexp]
 
   let t = OrderID
 
@@ -1858,7 +1831,7 @@ let () = register_field (module OrderID)
 type _ typ += SecondaryOrderID : string typ
 
 module SecondaryOrderID = Make (struct
-  type t = string [@@deriving sexp, yojson]
+  type t = string [@@deriving sexp]
 
   let t = SecondaryOrderID
 
@@ -1884,7 +1857,7 @@ let () = register_field (module SecondaryOrderID)
 type _ typ += Symbol : string typ
 
 module Symbol = Make (struct
-  type t = string [@@deriving sexp, yojson]
+  type t = string [@@deriving sexp]
 
   let t = Symbol
 
@@ -1905,7 +1878,7 @@ let () = register_field (module Symbol)
 type _ typ += UnderlyingSymbol : string typ
 
 module UnderlyingSymbol = Make (struct
-  type t = string [@@deriving sexp, yojson]
+  type t = string [@@deriving sexp]
 
   let t = UnderlyingSymbol
 
@@ -1931,7 +1904,7 @@ let () = register_field (module UnderlyingSymbol)
 type _ typ += SecurityDesc : string typ
 
 module SecurityDesc = Make (struct
-  type t = string [@@deriving sexp, yojson]
+  type t = string [@@deriving sexp]
 
   let t = SecurityDesc
 
@@ -1953,7 +1926,7 @@ let () = register_field (module SecurityDesc)
 type _ typ += SecurityType : SecurityType.t typ
 
 module SecurityType = Make (struct
-  type t = SecurityType.t [@@deriving sexp, yojson]
+  type t = SecurityType.t [@@deriving sexp]
 
   let t = SecurityType
 
@@ -1975,7 +1948,7 @@ let () = register_field (module SecurityType)
 type _ typ += Side : Side.t typ
 
 module Side = Make (struct
-  type t = Side.t [@@deriving sexp, yojson]
+  type t = Side.t [@@deriving sexp]
 
   let t = Side
 
@@ -1996,7 +1969,7 @@ let () = register_field (module Side)
 type _ typ += PutOrCall : PutOrCall.t typ
 
 module PutOrCall = Make (struct
-  type t = PutOrCall.t [@@deriving sexp, yojson]
+  type t = PutOrCall.t [@@deriving sexp]
 
   let t = PutOrCall
 
@@ -2017,7 +1990,7 @@ let () = register_field (module PutOrCall)
 type _ typ += QtyType : QtyType.t typ
 
 module QtyType = Make (struct
-  type t = QtyType.t [@@deriving sexp, yojson]
+  type t = QtyType.t [@@deriving sexp]
 
   let t = QtyType
 
@@ -2038,7 +2011,7 @@ let () = register_field (module QtyType)
 type _ typ += OrdType : OrdType.t typ
 
 module OrdType = Make (struct
-  type t = OrdType.t [@@deriving sexp, yojson]
+  type t = OrdType.t [@@deriving sexp]
 
   let t = OrdType
 
@@ -2059,7 +2032,7 @@ let () = register_field (module OrdType)
 type _ typ += OrdRejReason : OrdRejReason.t typ
 
 module OrdRejReason = Make (struct
-  type t = OrdRejReason.t [@@deriving sexp, yojson]
+  type t = OrdRejReason.t [@@deriving sexp]
 
   let t = OrdRejReason
 
@@ -2081,7 +2054,7 @@ let () = register_field (module OrdRejReason)
 type _ typ += ExecTransType : ExecTransType.t typ
 
 module ExecTransType = Make (struct
-  type t = ExecTransType.t [@@deriving sexp, yojson]
+  type t = ExecTransType.t [@@deriving sexp]
 
   let t = ExecTransType
 
@@ -2103,7 +2076,7 @@ let () = register_field (module ExecTransType)
 type _ typ += ExecInst : ExecInst.t typ
 
 module ExecInst = Make (struct
-  type t = ExecInst.t [@@deriving sexp, yojson]
+  type t = ExecInst.t [@@deriving sexp]
 
   let t = ExecInst
 
@@ -2124,7 +2097,7 @@ let () = register_field (module ExecInst)
 type _ typ += Price : float typ
 
 module Price = Make (struct
-  type t = float [@@deriving sexp, yojson]
+  type t = float [@@deriving sexp]
 
   let t = Price
 
@@ -2145,7 +2118,7 @@ let () = register_field (module Price)
 type _ typ += StopPx : float typ
 
 module StopPx = Make (struct
-  type t = float [@@deriving sexp, yojson]
+  type t = float [@@deriving sexp]
 
   let t = StopPx
 
@@ -2166,7 +2139,7 @@ let () = register_field (module StopPx)
 type _ typ += AvgPx : float typ
 
 module AvgPx = Make (struct
-  type t = float [@@deriving sexp, yojson]
+  type t = float [@@deriving sexp]
 
   let t = AvgPx
 
@@ -2187,7 +2160,7 @@ let () = register_field (module AvgPx)
 type _ typ += LastPx : float typ
 
 module LastPx = Make (struct
-  type t = float [@@deriving sexp, yojson]
+  type t = float [@@deriving sexp]
 
   let t = LastPx
 
@@ -2208,7 +2181,7 @@ let () = register_field (module LastPx)
 type _ typ += FillPx : float typ
 
 module FillPx = Make (struct
-  type t = float [@@deriving sexp, yojson]
+  type t = float [@@deriving sexp]
 
   let t = FillPx
 
@@ -2229,7 +2202,7 @@ let () = register_field (module FillPx)
 type _ typ += FillQty : float typ
 
 module FillQty = Make (struct
-  type t = float [@@deriving sexp, yojson]
+  type t = float [@@deriving sexp]
 
   let t = FillQty
 
@@ -2250,7 +2223,7 @@ let () = register_field (module FillQty)
 type _ typ += LastQty : float typ
 
 module LastQty = Make (struct
-  type t = float [@@deriving sexp, yojson]
+  type t = float [@@deriving sexp]
 
   let t = LastQty
 
@@ -2271,7 +2244,7 @@ let () = register_field (module LastQty)
 type _ typ += MaxShow : float typ
 
 module MaxShow = Make (struct
-  type t = float [@@deriving sexp, yojson]
+  type t = float [@@deriving sexp]
 
   let t = MaxShow
 
@@ -2292,7 +2265,7 @@ let () = register_field (module MaxShow)
 type _ typ += StrikePrice : float typ
 
 module StrikePrice = Make (struct
-  type t = float [@@deriving sexp, yojson]
+  type t = float [@@deriving sexp]
 
   let t = StrikePrice
 
@@ -2314,7 +2287,7 @@ let () = register_field (module StrikePrice)
 type _ typ += MDEntryPx : float typ
 
 module MDEntryPx = Make (struct
-  type t = float [@@deriving sexp, yojson]
+  type t = float [@@deriving sexp]
 
   let t = MDEntryPx
 
@@ -2335,7 +2308,7 @@ let () = register_field (module MDEntryPx)
 type _ typ += UnderlyingPx : float typ
 
 module UnderlyingPx = Make (struct
-  type t = float [@@deriving sexp, yojson]
+  type t = float [@@deriving sexp]
 
   let t = UnderlyingPx
 
@@ -2357,7 +2330,7 @@ let () = register_field (module UnderlyingPx)
 type _ typ += UnderlyingEndPrice : float typ
 
 module UnderlyingEndPrice = Make (struct
-  type t = float [@@deriving sexp, yojson]
+  type t = float [@@deriving sexp]
 
   let t = UnderlyingEndPrice
 
@@ -2383,7 +2356,7 @@ let () = register_field (module UnderlyingEndPrice)
 type _ typ += SettlPrice : float typ
 
 module SettlPrice = Make (struct
-  type t = float [@@deriving sexp, yojson]
+  type t = float [@@deriving sexp]
 
   let t = SettlPrice
 
@@ -2404,7 +2377,7 @@ let () = register_field (module SettlPrice)
 type _ typ += MDEntrySize : float typ
 
 module MDEntrySize = Make (struct
-  type t = float [@@deriving sexp, yojson]
+  type t = float [@@deriving sexp]
 
   let t = MDEntrySize
 
@@ -2426,7 +2399,7 @@ let () = register_field (module MDEntrySize)
 type _ typ += MinTradeVol : float typ
 
 module MinTradeVol = Make (struct
-  type t = float [@@deriving sexp, yojson]
+  type t = float [@@deriving sexp]
 
   let t = MinTradeVol
 
@@ -2448,7 +2421,7 @@ let () = register_field (module MinTradeVol)
 type _ typ += ContractMultiplier : float typ
 
 module ContractMultiplier = Make (struct
-  type t = float [@@deriving sexp, yojson]
+  type t = float [@@deriving sexp]
 
   let t = ContractMultiplier
 
@@ -2474,7 +2447,7 @@ let () = register_field (module ContractMultiplier)
 type _ typ += LongQty : float typ
 
 module LongQty = Make (struct
-  type t = float [@@deriving sexp, yojson]
+  type t = float [@@deriving sexp]
 
   let t = LongQty
 
@@ -2495,7 +2468,7 @@ let () = register_field (module LongQty)
 type _ typ += ShortQty : float typ
 
 module ShortQty = Make (struct
-  type t = float [@@deriving sexp, yojson]
+  type t = float [@@deriving sexp]
 
   let t = ShortQty
 
@@ -2516,7 +2489,7 @@ let () = register_field (module ShortQty)
 type _ typ += LeavesQty : float typ
 
 module LeavesQty = Make (struct
-  type t = float [@@deriving sexp, yojson]
+  type t = float [@@deriving sexp]
 
   let t = LeavesQty
 
@@ -2537,7 +2510,7 @@ let () = register_field (module LeavesQty)
 type _ typ += CumQty : float typ
 
 module CumQty = Make (struct
-  type t = float [@@deriving sexp, yojson]
+  type t = float [@@deriving sexp]
 
   let t = CumQty
 
@@ -2558,7 +2531,7 @@ let () = register_field (module CumQty)
 type _ typ += OrderQty : float typ
 
 module OrderQty = Make (struct
-  type t = float [@@deriving sexp, yojson]
+  type t = float [@@deriving sexp]
 
   let t = OrderQty
 
@@ -2579,7 +2552,7 @@ let () = register_field (module OrderQty)
 type _ typ += CashOrderQty : float typ
 
 module CashOrderQty = Make (struct
-  type t = float [@@deriving sexp, yojson]
+  type t = float [@@deriving sexp]
 
   let t = CashOrderQty
 
@@ -2601,7 +2574,7 @@ let () = register_field (module CashOrderQty)
 type _ typ += MiscFeeAmt : float typ
 
 module MiscFeeAmt = Make (struct
-  type t = float [@@deriving sexp, yojson]
+  type t = float [@@deriving sexp]
 
   let t = MiscFeeAmt
 
@@ -2622,7 +2595,7 @@ let () = register_field (module MiscFeeAmt)
 type _ typ += Commission : float typ
 
 module Commission = Make (struct
-  type t = float [@@deriving sexp, yojson]
+  type t = float [@@deriving sexp]
 
   let t = Commission
 
@@ -2643,7 +2616,7 @@ let () = register_field (module Commission)
 type _ typ += MinPriceIncrement : float typ
 
 module MinPriceIncrement = Make (struct
-  type t = float [@@deriving sexp, yojson]
+  type t = float [@@deriving sexp]
 
   let t = MinPriceIncrement
 
@@ -2669,7 +2642,7 @@ let () = register_field (module MinPriceIncrement)
 type _ typ += OpenInterest : float typ
 
 module OpenInterest = Make (struct
-  type t = float [@@deriving sexp, yojson]
+  type t = float [@@deriving sexp]
 
   let t = OpenInterest
 
@@ -2691,7 +2664,7 @@ let () = register_field (module OpenInterest)
 type _ typ += StrikeCurrency : string typ
 
 module StrikeCurrency = Make (struct
-  type t = string [@@deriving sexp, yojson]
+  type t = string [@@deriving sexp]
 
   let t = StrikeCurrency
 
@@ -2713,7 +2686,7 @@ let () = register_field (module StrikeCurrency)
 type _ typ += Currency : string typ
 
 module Currency = Make (struct
-  type t = string [@@deriving sexp, yojson]
+  type t = string [@@deriving sexp]
 
   let t = Currency
 
@@ -2734,7 +2707,7 @@ let () = register_field (module Currency)
 type _ typ += SettlType : string typ
 
 module SettlType = Make (struct
-  type t = string [@@deriving sexp, yojson]
+  type t = string [@@deriving sexp]
 
   let t = SettlType
 
@@ -2755,7 +2728,7 @@ let () = register_field (module SettlType)
 type _ typ += SettlCurrency : string typ
 
 module SettlCurrency = Make (struct
-  type t = string [@@deriving sexp, yojson]
+  type t = string [@@deriving sexp]
 
   let t = SettlCurrency
 
@@ -2777,7 +2750,7 @@ let () = register_field (module SettlCurrency)
 type _ typ += CommCurrency : string typ
 
 module CommCurrency = Make (struct
-  type t = string [@@deriving sexp, yojson]
+  type t = string [@@deriving sexp]
 
   let t = CommCurrency
 
@@ -2799,7 +2772,7 @@ let () = register_field (module CommCurrency)
 type _ typ += SecurityExchange : string typ
 
 module SecurityExchange = Make (struct
-  type t = string [@@deriving sexp, yojson]
+  type t = string [@@deriving sexp]
 
   let t = SecurityExchange
 
@@ -2825,7 +2798,7 @@ let () = register_field (module SecurityExchange)
 type _ typ += AggressorIndicator : bool typ
 
 module AggressorIndicator = Make (struct
-  type t = bool [@@deriving sexp, yojson]
+  type t = bool [@@deriving sexp]
 
   let t = AggressorIndicator
 
@@ -2851,7 +2824,7 @@ let () = register_field (module AggressorIndicator)
 type _ typ += CancelOrdersOnDisconnect : CancelOrdersOnDisconnect.t typ
 
 module CancelOrdersOnDisconnect = Make (struct
-  type t = CancelOrdersOnDisconnect.t [@@deriving sexp, yojson]
+  type t = CancelOrdersOnDisconnect.t [@@deriving sexp]
 
   let t = CancelOrdersOnDisconnect
 
@@ -2877,7 +2850,7 @@ let () = register_field (module CancelOrdersOnDisconnect)
 type _ typ += LastLiquidityInd : LastLiquidityInd.t typ
 
 module LastLiquidityInd = Make (struct
-  type t = LastLiquidityInd.t [@@deriving sexp, yojson]
+  type t = LastLiquidityInd.t [@@deriving sexp]
 
   let t = LastLiquidityInd
 
@@ -2903,7 +2876,7 @@ let () = register_field (module LastLiquidityInd)
 type _ typ += TickDirection : TickDirection.t typ
 
 module TickDirection = Make (struct
-  type t = TickDirection.t [@@deriving sexp, yojson]
+  type t = TickDirection.t [@@deriving sexp]
 
   let t = TickDirection
 
@@ -2925,7 +2898,7 @@ let () = register_field (module TickDirection)
 type _ typ += PegPriceType : PegPriceType.t typ
 
 module PegPriceType = Make (struct
-  type t = PegPriceType.t [@@deriving sexp, yojson]
+  type t = PegPriceType.t [@@deriving sexp]
 
   let t = PegPriceType
 
@@ -2947,7 +2920,7 @@ let () = register_field (module PegPriceType)
 type _ typ += ContingencyType : ContingencyType.t typ
 
 module ContingencyType = Make (struct
-  type t = ContingencyType.t [@@deriving sexp, yojson]
+  type t = ContingencyType.t [@@deriving sexp]
 
   let t = ContingencyType
 

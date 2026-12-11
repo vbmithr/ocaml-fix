@@ -6,7 +6,6 @@
 open Sexplib0.Sexp_conv
 module Field = Field
 open Fixtypes
-open Ppx_yojson_conv_lib.Yojson_conv
 
 type t =
   { version: Version.t
@@ -20,7 +19,7 @@ type t =
 and ftree = F of Field.t | H of hdr
 
 and hdr = {field: Field.t; nbGroups: int; groups: ftree list list}
-[@@deriving sexp, yojson]
+ [@@deriving sexp]
 
 let rec foldf f a = function
   | F x ->

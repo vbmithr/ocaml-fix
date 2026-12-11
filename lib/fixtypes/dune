@@ -2,5 +2,5 @@
  (name fixtypes)
  (public_name fixtypes)
  (preprocess
-  (pps ppx_jane ppx_yojson_conv))
+  (pps ppx_jane))
  (libraries base ptime sexplib0))

@@ -21,14 +21,13 @@
  (name fixtypes)
  (synopsis "FIX protocol: the standard field types")
  (description
-  "The enumerations and value types of the Financial Information eXchange (FIX) protocol (side, order type, time in force, security type, dates and times, and so on), each with its wire encoding and its sexp and yojson conversions.")
+  "The enumerations and value types of the Financial Information eXchange (FIX) protocol (side, order type, time in force, security type, dates and times, and so on), each with its wire encoding and its sexp conversions.")
  (depends
   (ocaml
    (>= 4.14))
   dune
   base
   ppx_jane
-  ppx_yojson_conv
   ptime
   sexplib0
   (ppx_sexp_conv :with-test)
@@ -45,7 +44,6 @@
   dune
   fixtypes
   ppx_sexp_conv
-  ppx_yojson_conv
   ppx_bin_prot
   ptime
   sexplib0

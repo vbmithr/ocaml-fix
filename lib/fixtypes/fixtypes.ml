@@ -4,7 +4,6 @@
   ---------------------------------------------------------------------------*)
 
 open Sexplib0.Sexp_conv
-open Ppx_yojson_conv_lib.Yojson_conv
 
 (** The error of a parser: a message. *)
 module Msg = struct
@@ -19,12 +18,6 @@ module Msg = struct
   module Infix = struct
     let ( >>= ) r f = match r with Ok v -> f v | Error _ as e -> e
     let ( >>| ) r f = match r with Ok v -> Ok (f v) | Error _ as e -> e
-  end
-end
-
-module Yojsonable = struct
-  module type S = sig
-    type t [@@deriving yojson]
   end
 end
 
@@ -74,12 +67,6 @@ module Make (T : IOMIN) = struct
 
 end
 
-let of_yojson_string ~f = function
-  | `String s ->
-      f s
-  | #Yojson.Safe.t ->
-      invalid_arg "input must be a json string"
-
 module Ptime = struct
   include Ptime
 
@@ -92,16 +79,6 @@ module Ptime = struct
         invalid_arg "Ptime.t_of_sexp"
 
   let sexp_of_t t = sexp_of_string (to_rfc3339 t)
-
-  let t_of_yojson =
-    of_yojson_string ~f:(fun s ->
-        match of_rfc3339 s with
-        | Ok (v, _, _) ->
-            v
-        | Error (`RFC3339 (_, e)) ->
-            Format.kasprintf invalid_arg "%a" pp_rfc3339_error e )
-
-  let yojson_of_t t = `String (to_rfc3339 t)
 
   let date_of_string s =
     if String.length s <> 8 then
@@ -124,10 +101,6 @@ module Ptime = struct
     date_of_string sexp_str
 
   let sexp_of_date d = sexp_of_string (string_of_date d)
-
-  let date_of_yojson = of_yojson_string ~f:(fun s -> date_of_string s)
-
-  let yojson_of_date d = `String (string_of_date d)
 
   (* [n] ASCII digits of [s] from [pos], as a number. *)
   let digits s pos n =
@@ -190,9 +163,6 @@ module Ptime = struct
 
   let time_of_sexp s = Msg.get_exn (time_of_string (string_of_sexp s))
 
-  let time_of_yojson =
-    of_yojson_string ~f:(fun s -> Msg.get_exn (time_of_string s))
-
   let pp_time ppf ((hh, mm, ss), off) =
     Format.fprintf ppf "%02d:%02d" hh mm ;
     if ss <> 0 then Format.fprintf ppf ":%02d" ss ;
@@ -207,13 +177,11 @@ module Ptime = struct
   let string_of_time t = Format.asprintf "%a" pp_time t
 
   let sexp_of_time t = sexp_of_string (string_of_time t)
-
-  let yojson_of_time t = `String (string_of_time t)
 end
 
 module Date = struct
   module T = struct
-    type t = Ptime.date [@@deriving sexp, yojson]
+    type t = Ptime.date [@@deriving sexp]
 
     let parse str =
       try Ok (Ptime.date_of_string str) with _ -> Error (`Msg "Date.parse")
@@ -227,7 +195,7 @@ end
 
 module TZTimeOnly = struct
   module T = struct
-    type t = Ptime.time [@@deriving sexp, yojson]
+    type t = Ptime.time [@@deriving sexp]
 
     let parse = Ptime.time_of_string
 
@@ -309,7 +277,7 @@ end
 module UserRequestType = struct
   module T = struct
     type t = Logon | Logoff | ChangePassword | RequestStatus
-    [@@deriving sexp, yojson]
+ [@@deriving sexp]
 
     let parse = function
       | "1" ->
@@ -349,7 +317,7 @@ module UserStatus = struct
       | Other
       | ForcedLogout
       | SessionShutdownWarning
-    [@@deriving sexp, yojson]
+ [@@deriving sexp]
 
     let parse = function
       | "1" ->
@@ -396,7 +364,7 @@ end
 
 module HandlInst = struct
   module T = struct
-    type t = Private | Public | Manual [@@deriving sexp, yojson]
+    type t = Private | Public | Manual [@@deriving sexp]
 
     let parse = function
       | "1" ->
@@ -433,7 +401,7 @@ module OrdStatus = struct
       | Expired
       | AcceptedForBidding
       | PendingReplace
-    [@@deriving hash, sexp, yojson]
+ [@@deriving hash, sexp]
 
     let is_working = function New | PartiallyFilled -> true | _ -> false
 
@@ -518,7 +486,7 @@ module PosReqType = struct
       | SettlementActivity
       | BackoutMessage
       | DeltaPositions
-    [@@deriving sexp, yojson]
+ [@@deriving sexp]
 
     let parse = function
       | "0" ->
@@ -572,7 +540,7 @@ module MassStatusReqType = struct
       | PartyID
       | SecurityIssuer
       | UssuerOfUnderlyingSecurity
-    [@@deriving sexp, yojson]
+ [@@deriving sexp]
 
     let parse = function
       | "1" ->
@@ -633,7 +601,7 @@ module PosReqResult = struct
       | NoPositionsFound
       | NotAuthorized
       | Unsupported
-    [@@deriving sexp, yojson]
+ [@@deriving sexp]
 
     let parse = function
       | "0" ->
@@ -675,7 +643,7 @@ module OrdType = struct
       | StopLimit
       | MarketIfTouched
       | LimitIfTouched
-    [@@deriving sexp, yojson]
+ [@@deriving sexp]
 
     let parse = function
       | "1" ->
@@ -723,7 +691,7 @@ module OrdRejReason = struct
       | UnknownOrder
       | DuplicateOrder
       | StaleOrder
-    [@@deriving sexp, yojson]
+ [@@deriving sexp]
 
     let parse = function
       | "0" ->
@@ -770,7 +738,7 @@ end
 
 module PutOrCall = struct
   module T = struct
-    type t = Put | Call [@@deriving hash, sexp, compare, yojson]
+    type t = Put | Call [@@deriving hash, sexp, compare]
 
     let parse = function
       | "0" ->
@@ -797,7 +765,7 @@ module EncryptMethod = struct
       | PGP_DES
       | PGP_DES_MD5
       | PEM_DES_MD5
-    [@@deriving sexp, yojson]
+ [@@deriving sexp]
 
     let parse = function
       | "0" ->
@@ -840,7 +808,7 @@ end
 
 module ExecTransType = struct
   module T = struct
-    type t = New | Cancel | Correct | Status [@@deriving sexp, yojson]
+    type t = New | Cancel | Correct | Status [@@deriving sexp]
 
     let parse = function
       | "0" ->
@@ -871,7 +839,7 @@ end
 
 module SubscriptionRequestType = struct
   module T = struct
-    type t = Snapshot | Subscribe | Unsubscribe [@@deriving sexp, yojson]
+    type t = Snapshot | Subscribe | Unsubscribe [@@deriving sexp]
 
     let parse = function
       | "0" ->
@@ -898,7 +866,7 @@ end
 
 module MDUpdateType = struct
   module T = struct
-    type t = Full | Incremental [@@deriving sexp, yojson]
+    type t = Full | Incremental [@@deriving sexp]
 
     let parse = function
       | "0" ->
@@ -918,7 +886,7 @@ end
 module MDUpdateAction = struct
   module T = struct
     type t = New | Change | Delete | DeleteThru | DeleteFrom | Overlay
-    [@@deriving sexp, yojson]
+ [@@deriving sexp]
 
     let parse = function
       | "0" ->
@@ -957,7 +925,7 @@ end
 
 module MDEntryType = struct
   module T = struct
-    type t = Bid | Offer | Trade [@@deriving sexp, yojson]
+    type t = Bid | Offer | Trade [@@deriving sexp]
 
     let parse = function
       | "0" ->
@@ -978,7 +946,7 @@ end
 
 module Side = struct
   module T = struct
-    type t = Buy | Sell [@@deriving sexp, yojson]
+    type t = Buy | Sell [@@deriving sexp]
 
     let compare = Stdlib.compare
 
@@ -1013,7 +981,7 @@ module TimeInForce = struct
       | GoodThroughCrossing
       | AtCrossing
       | PostOnly (* extension, not in the FIX spec: post-only orders, as Deribit and Coinbase have them *)
-    [@@deriving hash, sexp, yojson]
+ [@@deriving hash, sexp]
 
     let parse = function
       | "0" ->
@@ -1072,7 +1040,7 @@ end
 
 module YesOrNo = struct
   module T = struct
-    type t = bool [@@deriving sexp, yojson]
+    type t = bool [@@deriving sexp]
 
     let parse = function
       | "Y" ->
@@ -1098,7 +1066,7 @@ module SecurityListRequestType = struct
       | TradingSessionID
       | AllSecurities
       | MarketID
-    [@@deriving sexp, yojson]
+ [@@deriving sexp]
 
     let parse = function
       | "0" ->
@@ -1137,7 +1105,7 @@ end
 
 module SecurityRequestResult = struct
   module T = struct
-    type t = Valid [@@deriving sexp, yojson]
+    type t = Valid [@@deriving sexp]
 
     let parse = function
       | "0" ->
@@ -1163,7 +1131,7 @@ module SecurityType = struct
       | Repo
       | FutureCombo
       | OptionCombo
-    [@@deriving sexp, hash, compare, yojson]
+ [@@deriving sexp, hash, compare]
 
     let parse = function
       | "FUT" ->
@@ -1211,7 +1179,7 @@ end
 
 module QtyType = struct
   module T = struct
-    type t = Units | Contracts | UnitsPerTime [@@deriving sexp, yojson]
+    type t = Units | Contracts | UnitsPerTime [@@deriving sexp]
 
     let parse = function
       | "0" ->
@@ -1238,7 +1206,7 @@ end
 
 module Version = struct
   module T = struct
-    type t = FIX of int * int | FIXT of int * int [@@deriving sexp, yojson]
+    type t = FIX of int * int | FIXT of int * int [@@deriving sexp]
 
     let v40 = FIX (4, 0)
 
@@ -1260,8 +1228,6 @@ module Version = struct
 
     let to_string t = Format.asprintf "%a" pp t
 
-    let yojson_of_t t = `String (Format.asprintf "%a" pp t)
-
     let parse s =
       match Base.String.split ~on:'.' s with
       | ["FIX"; major; minor] ->
@@ -1270,9 +1236,6 @@ module Version = struct
           Ok (FIXT (int_of_string major, int_of_string minor))
       | _ ->
           Msg.error "Version.parse"
-
-    let t_of_yojson =
-      of_yojson_string ~f:(fun s -> Msg.get_exn (parse s))
   end
 
   include T
@@ -1314,7 +1277,7 @@ module MsgType = struct
       | NewOrderBatchReject
       | OrderCancelBatchRequest
       | OrderCancelBatchReject
-    [@@deriving sexp, yojson]
+ [@@deriving sexp]
 
     let parse_exn = function
       | "0" ->
@@ -1476,7 +1439,7 @@ module SessionRejectReason = struct
       | XMLValidationError
       | InvalidVersion
       | Other
-    [@@deriving sexp, yojson]
+ [@@deriving sexp]
 
     let of_int_exn = function
       | 0 ->
@@ -1569,7 +1532,7 @@ module ExecType = struct
       | Insurance
       | Rebalance
       | Released
-    [@@deriving sexp, yojson]
+ [@@deriving sexp]
 
     let parse = function
       | "0" ->
@@ -1693,7 +1656,7 @@ end
 module MiscFeeType = struct
   module T = struct
     type t = Regulatory | Tax | LocalCommission | ExchangeFees
-    [@@deriving sexp, yojson]
+ [@@deriving sexp]
 
     let parse = function
       | "1" ->
@@ -1729,7 +1692,7 @@ module CxlRejReason = struct
       | UnknownOrder
       | BrokerExchangeOption
       | PendingCancelOrReplace
-    [@@deriving sexp, yojson]
+ [@@deriving sexp]
 
     let parse = function
       | "0" ->
@@ -1761,7 +1724,7 @@ end
 module CxlRejResponseTo = struct
   module T = struct
     type t = OrderCancelRequest | OrderReplaceRequest
-    [@@deriving sexp, yojson]
+ [@@deriving sexp]
 
     let parse = function
       | "1" ->
@@ -1794,7 +1757,7 @@ module ExecInst = struct
       | LastPrice
       | IndexPrice
       | Close
-    [@@deriving sexp, yojson]
+ [@@deriving sexp]
 
     let parse = function
       | "6" ->
@@ -1864,7 +1827,7 @@ end
 
 module CancelOrdersOnDisconnect = struct
   module T = struct
-    type t = All | Session [@@deriving sexp, yojson]
+    type t = All | Session [@@deriving sexp]
 
     let parse = function
       | "Y" ->
@@ -1884,7 +1847,7 @@ end
 module LastLiquidityInd = struct
   module T = struct
     type t = AddedLiquidity | RemovedLiquidity | LiquidityRoutedOut
-    [@@deriving sexp, yojson]
+ [@@deriving sexp]
 
     let parse = function
       | "1" ->
@@ -1912,7 +1875,7 @@ end
 module TickDirection = struct
   module T = struct
     type t = PlusTick | ZeroPlusTick | MinusTick | ZeroMinusTick
-    [@@deriving sexp, yojson]
+ [@@deriving sexp]
 
     let parse = function
       | "0" ->
@@ -1953,7 +1916,7 @@ module PegPriceType = struct
       | PegToVWAP
       | TrailingStopPeg
       | PegToLimitPrice
-    [@@deriving sexp, yojson]
+ [@@deriving sexp]
 
     let parse = function
       | "1" ->
@@ -2004,7 +1967,7 @@ end
 
 module ContingencyType = struct
   module T = struct
-    type t = OCO | OTO | OUOA | OUOP [@@deriving sexp, yojson]
+    type t = OCO | OTO | OUOA | OUOP [@@deriving sexp]
 
     let parse = function
       | "1" ->
@@ -2035,7 +1998,7 @@ end
 
 module PosType = struct
   module T = struct
-    type t = TQ | IAS | IES | FIN | SOD [@@deriving sexp, yojson]
+    type t = TQ | IAS | IES | FIN | SOD [@@deriving sexp]
 
     let parse = function
       | "TQ" ->
@@ -2070,7 +2033,7 @@ end
 
 module MiscFeeBasis = struct
   module T = struct
-    type t = Absolute | PerUnit | Percentage [@@deriving sexp, yojson]
+    type t = Absolute | PerUnit | Percentage [@@deriving sexp]
 
     let parse = function
       | "0" ->

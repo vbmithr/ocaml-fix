@@ -5,7 +5,7 @@ protocol in OCaml, venue-neutral.
 
 | package | |
 |---|---|
-| `fixtypes` | the standard field types: enumerations (side, order type, time in force, security type, ...) and value types (dates, times, ...), each with its wire encoding and its sexp and yojson conversions |
+| `fixtypes` | the standard field types: enumerations (side, order type, time in force, security type, ...) and value types (dates, times, ...), each with its wire encoding and its sexp conversions |
 | `fixprotocol` | FIX fields and messages: create them from the standard tags, parse them with angstrom, serialize them with faraday |
 | `fix-async` | a client session on an Async reader and writer |
 

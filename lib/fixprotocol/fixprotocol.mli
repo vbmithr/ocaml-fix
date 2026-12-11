@@ -15,7 +15,7 @@ type t =
   ; ts: Ptime.t option
   ; ftrees: ftree list }
 
-and ftree [@@deriving sexp, yojson]
+and ftree [@@deriving sexp]
 
 val find : 'a Field.typ -> ftree list -> 'a option
 

@@ -20,12 +20,6 @@ module Msg : sig
   end
 end
 
-module Yojsonable : sig
-  module type S = sig
-    type t [@@deriving yojson]
-  end
-end
-
 module type IOMIN = sig
   type t
 
@@ -68,8 +62,6 @@ module Ptime : sig
 
   include Base.Sexpable.S with type t := t
 
-  include Yojsonable.S with type t := t
-
   val date_of_sexp : Sexplib0.Sexp.t -> date
 
   val sexp_of_date : date -> Sexplib0.Sexp.t
@@ -77,14 +69,6 @@ module Ptime : sig
   val time_of_sexp : Sexplib0.Sexp.t -> time
 
   val sexp_of_time : time -> Sexplib0.Sexp.t
-
-  val date_of_yojson : Yojson.Safe.t -> date
-
-  val yojson_of_date : date -> Yojson.Safe.t
-
-  val time_of_yojson : Yojson.Safe.t -> time
-
-  val yojson_of_time : time -> Yojson.Safe.t
 end
 
 module Date : IO with type t := Ptime.date
@@ -100,19 +84,19 @@ module UTCTimestamp : sig
 end
 
 module YesOrNo : sig
-  type t = bool [@@deriving sexp, yojson]
+  type t = bool [@@deriving sexp]
 
   include IO with type t := bool
 end
 
 module HandlInst : sig
-  type t = Private | Public | Manual [@@deriving sexp, yojson]
+  type t = Private | Public | Manual [@@deriving sexp]
 
   include IO with type t := t
 end
 
 module ExecTransType : sig
-  type t = New | Cancel | Correct | Status [@@deriving sexp, yojson]
+  type t = New | Cancel | Correct | Status [@@deriving sexp]
 
   include IO with type t := t
 end
@@ -134,7 +118,7 @@ module OrdStatus : sig
     | Expired
     | AcceptedForBidding
     | PendingReplace
-  [@@deriving hash, sexp, yojson]
+ [@@deriving hash, sexp]
 
   val is_working : t -> bool
 
@@ -150,7 +134,7 @@ module PosReqType : sig
     | SettlementActivity
     | BackoutMessage
     | DeltaPositions
-  [@@deriving sexp, yojson]
+ [@@deriving sexp]
 
   include IO with type t := t
 end
@@ -162,7 +146,7 @@ module PosReqResult : sig
     | NoPositionsFound
     | NotAuthorized
     | Unsupported
-  [@@deriving sexp, yojson]
+ [@@deriving sexp]
 
   include IO with type t := t
 end
@@ -175,45 +159,45 @@ module OrdType : sig
     | StopLimit
     | MarketIfTouched
     | LimitIfTouched
-  [@@deriving sexp, yojson]
+ [@@deriving sexp]
 
   include IO with type t := t
 end
 
 module EncryptMethod : sig
   type t = Other | PKCS | DES | PKCS_DES | PGP_DES | PGP_DES_MD5 | PEM_DES_MD5
-  [@@deriving sexp, yojson]
+ [@@deriving sexp]
 
   include IO with type t := t
 end
 
 module SubscriptionRequestType : sig
-  type t = Snapshot | Subscribe | Unsubscribe [@@deriving sexp, yojson]
+  type t = Snapshot | Subscribe | Unsubscribe [@@deriving sexp]
 
   include IO with type t := t
 end
 
 module MDUpdateType : sig
-  type t = Full | Incremental [@@deriving sexp, yojson]
+  type t = Full | Incremental [@@deriving sexp]
 
   include IO with type t := t
 end
 
 module MDUpdateAction : sig
   type t = New | Change | Delete | DeleteThru | DeleteFrom | Overlay
-  [@@deriving sexp, yojson]
+ [@@deriving sexp]
 
   include IO with type t := t
 end
 
 module MDEntryType : sig
-  type t = Bid | Offer | Trade [@@deriving sexp, yojson]
+  type t = Bid | Offer | Trade [@@deriving sexp]
 
   include IO with type t := t
 end
 
 module Side : sig
-  type t = Buy | Sell [@@deriving sexp, yojson]
+  type t = Buy | Sell [@@deriving sexp]
 
   val compare : t -> t -> int
 
@@ -235,13 +219,13 @@ module TimeInForce : sig
     | GoodThroughCrossing
     | AtCrossing
     | PostOnly (* extension, not in the FIX spec: post-only orders, as Deribit and Coinbase have them *)
-  [@@deriving hash, sexp, yojson]
+ [@@deriving hash, sexp]
 
   include IO with type t := t
 end
 
 module Version : sig
-  type t = FIX of int * int | FIXT of int * int [@@deriving sexp, yojson]
+  type t = FIX of int * int | FIXT of int * int [@@deriving sexp]
 
   val v40 : t
 
@@ -292,7 +276,7 @@ module MsgType : sig
     | NewOrderBatchReject
     | OrderCancelBatchRequest
     | OrderCancelBatchReject
-  [@@deriving sexp, yojson]
+ [@@deriving sexp]
 
   include IO with type t := t
 end
@@ -314,13 +298,13 @@ module SessionRejectReason : sig
     | XMLValidationError
     | InvalidVersion
     | Other
-  [@@deriving sexp, yojson]
+ [@@deriving sexp]
 
   include IO with type t := t
 end
 
 module PutOrCall : sig
-  type t = Put | Call [@@deriving hash, compare, sexp, yojson]
+  type t = Put | Call [@@deriving hash, compare, sexp]
 
   include IO with type t := t
 end
@@ -333,13 +317,13 @@ module SecurityListRequestType : sig
     | TradingSessionID
     | AllSecurities
     | MarketID
-  [@@deriving sexp, yojson]
+ [@@deriving sexp]
 
   include IO with type t := t
 end
 
 module SecurityRequestResult : sig
-  type t = Valid [@@deriving sexp, yojson]
+  type t = Valid [@@deriving sexp]
 
   include IO with type t := t
 end
@@ -354,13 +338,13 @@ module SecurityType : sig
     | Repo
     | FutureCombo (* extension, not in the FIX spec: Deribit combos *)
     | OptionCombo
-  [@@deriving sexp, hash, compare, yojson]
+ [@@deriving sexp, hash, compare]
 
   include IO with type t := t
 end
 
 module QtyType : sig
-  type t = Units | Contracts | UnitsPerTime [@@deriving sexp, yojson]
+  type t = Units | Contracts | UnitsPerTime [@@deriving sexp]
 
   include IO with type t := t
 end
@@ -394,7 +378,7 @@ module ExecType : sig
     | Insurance
     | Rebalance
     | Released
-  [@@deriving sexp, yojson]
+ [@@deriving sexp]
 
   include IO with type t := t
 end
@@ -409,14 +393,14 @@ module OrdRejReason : sig
     | UnknownOrder
     | DuplicateOrder
     | StaleOrder
-  [@@deriving sexp, yojson]
+ [@@deriving sexp]
 
   include IO with type t := t
 end
 
 module UserRequestType : sig
   type t = Logon | Logoff | ChangePassword | RequestStatus
-  [@@deriving sexp, yojson]
+ [@@deriving sexp]
 
   include IO with type t := t
 end
@@ -431,7 +415,7 @@ module UserStatus : sig
     | Other
     | ForcedLogout
     | SessionShutdownWarning
-  [@@deriving sexp, yojson]
+ [@@deriving sexp]
 
   include IO with type t := t
 end
@@ -448,14 +432,14 @@ module MassStatusReqType : sig
     | PartyID
     | SecurityIssuer
     | UssuerOfUnderlyingSecurity
-  [@@deriving sexp, yojson]
+ [@@deriving sexp]
 
   include IO with type t := t
 end
 
 module MiscFeeType : sig
   type t = Regulatory | Tax | LocalCommission | ExchangeFees
-  [@@deriving sexp, yojson]
+ [@@deriving sexp]
 
   include IO with type t := t
 end
@@ -466,13 +450,13 @@ module CxlRejReason : sig
     | UnknownOrder
     | BrokerExchangeOption
     | PendingCancelOrReplace
-  [@@deriving sexp, yojson]
+ [@@deriving sexp]
 
   include IO with type t := t
 end
 
 module CxlRejResponseTo : sig
-  type t = OrderCancelRequest | OrderReplaceRequest [@@deriving sexp, yojson]
+  type t = OrderCancelRequest | OrderReplaceRequest [@@deriving sexp]
 
   include IO with type t := t
 end
@@ -488,7 +472,7 @@ module ExecInst : sig
     | LastPrice
     | IndexPrice
     | Close
-  [@@deriving sexp, yojson]
+ [@@deriving sexp]
 
   val of_bits : int -> t list
 
@@ -498,21 +482,21 @@ module ExecInst : sig
 end
 
 module CancelOrdersOnDisconnect : sig
-  type t = All | Session [@@deriving sexp, yojson]
+  type t = All | Session [@@deriving sexp]
 
   include IO with type t := t
 end
 
 module LastLiquidityInd : sig
   type t = AddedLiquidity | RemovedLiquidity | LiquidityRoutedOut
-  [@@deriving sexp, yojson]
+ [@@deriving sexp]
 
   include IO with type t := t
 end
 
 module TickDirection : sig
   type t = PlusTick | ZeroPlusTick | MinusTick | ZeroMinusTick
-  [@@deriving sexp, yojson]
+ [@@deriving sexp]
 
   include IO with type t := t
 end
@@ -528,25 +512,25 @@ module PegPriceType : sig
     | PegToVWAP
     | TrailingStopPeg
     | PegToLimitPrice
-  [@@deriving sexp, yojson]
+ [@@deriving sexp]
 
   include IO with type t := t
 end
 
 module ContingencyType : sig
-  type t = OCO | OTO | OUOA | OUOP [@@deriving sexp, yojson]
+  type t = OCO | OTO | OUOA | OUOP [@@deriving sexp]
 
   include IO with type t := t
 end
 
 module PosType : sig
-  type t = TQ | IAS | IES | FIN | SOD [@@deriving sexp, yojson]
+  type t = TQ | IAS | IES | FIN | SOD [@@deriving sexp]
 
   include IO with type t := t
 end
 
 module MiscFeeBasis : sig
-  type t = Absolute | PerUnit | Percentage [@@deriving sexp, yojson]
+  type t = Absolute | PerUnit | Percentage [@@deriving sexp]
 
   include IO with type t := t
 end

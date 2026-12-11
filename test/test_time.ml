@@ -47,7 +47,7 @@ let () =
   List.iter
     (fun s -> Printf.printf "%-34S %s\n" s (shown timestamp s))
     timestamp_inputs;
-  print_endline "Ptime.time_of_string through the sexp and yojson readers";
+  print_endline "Ptime.time_of_string through the sexp reader";
   List.iter
     (fun s ->
       let via f =
@@ -56,8 +56,7 @@ let () =
             Sexplib0.Sexp.to_string (Fixtypes.Ptime.sexp_of_time (f s)))
           s
       in
-      Printf.printf "%-22S %s | %s\n" s
+      Printf.printf "%-22S %s\n" s
         (via (fun s ->
-             Fixtypes.Ptime.time_of_sexp (Sexplib0.Sexp.Atom s)))
-        (via (fun s -> Fixtypes.Ptime.time_of_yojson (`String s))))
+             Fixtypes.Ptime.time_of_sexp (Sexplib0.Sexp.Atom s))))
     [ "12:30:45Z"; "12:30+05:30"; "12:30:45"; "bad" ]

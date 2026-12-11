@@ -69,8 +69,8 @@ UTCTimestamp.parse
 "20201203-12:34:56 "               error
 "00010101-00:00:00"                ok 00010101-00:00:00
 "99991231-23:59:59.999"            ok 99991231-23:59:59.999
-Ptime.time_of_string through the sexp and yojson readers
-"12:30:45Z"            12:30:45Z | 12:30:45Z
-"12:30+05:30"          12:30+05:30 | 12:30+05:30
-"12:30:45"             exception | exception
-"bad"                  exception | exception
+Ptime.time_of_string through the sexp reader
+"12:30:45Z"            12:30:45Z
+"12:30+05:30"          12:30+05:30
+"12:30:45"             exception
+"bad"                  exception

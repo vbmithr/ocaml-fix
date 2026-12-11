@@ -2,7 +2,7 @@
 opam-version: "2.0"
 synopsis: "FIX protocol: the standard field types"
 description:
-  "The enumerations and value types of the Financial Information eXchange (FIX) protocol (side, order type, time in force, security type, dates and times, and so on), each with its wire encoding and its sexp and yojson conversions."
+  "The enumerations and value types of the Financial Information eXchange (FIX) protocol (side, order type, time in force, security type, dates and times, and so on), each with its wire encoding and its sexp conversions."
 maintainer: ["Vincent Bernardoff <vbmithr@gmail.com>"]
 authors: ["Vincent Bernardoff <vbmithr@gmail.com>"]
 license: "ISC"
@@ -14,7 +14,6 @@ depends: [
   "dune" {>= "3.17"}
   "base"
   "ppx_jane"
-  "ppx_yojson_conv"
   "ptime"
   "sexplib0"
   "ppx_sexp_conv" {with-test}
