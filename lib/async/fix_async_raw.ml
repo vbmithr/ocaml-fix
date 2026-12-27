@@ -70,9 +70,17 @@ let mk_client_read ~monitor r =
           @@ Deferred.Result.map_error ~f:Error.of_string
                (Angstrom_async.parse_many prsr (parse_f fields w) r) ) )
 
+let where_to_connect uri =
+  match (Uri.scheme uri, Uri.host uri, Uri.port uri) with
+  | Some ("https" | "wss"), _, _ ->
+      invalid_arg "fix-async: no TLS, connect through a TLS proxy"
+  | _, Some host, Some port ->
+      Tcp.Where_to_connect.of_host_and_port (Host_and_port.create ~host ~port)
+  | _ -> invalid_arg "fix-async: a URL needs a host and a port"
+
 let connect uri =
-  Async_uri.connect uri
-  >>= fun {r; w; _} ->
+  Tcp.connect (where_to_connect uri)
+  >>= fun (_, r, w) ->
   let monitor = Monitor.create () in
   let client_read = mk_client_read ~monitor r in
   let client_write = mk_client_write ~monitor w in

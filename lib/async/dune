@@ -4,4 +4,4 @@
  (preprocess
   (pps ppx_sexp_conv ppx_bin_prot))
  (libraries  fixprotocol logs logs-async core async angstrom-async
-   faraday-async async-uri))
+   faraday-async uri))

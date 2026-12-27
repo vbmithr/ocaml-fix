@@ -11,6 +11,8 @@ val ptime_of_time_ns : Time_ns.t -> Ptime.t
 
 type ('r, 'w) t = {r: 'r Pipe.Reader.t; w: 'w Pipe.Writer.t}
 
+(** Over plain TCP, to the host and port of the URL. There is no TLS: an [https] or
+    [wss] URL is refused. *)
 val connect :
      ?history_size:int
   -> ?heartbeat:Time_ns.Span.t

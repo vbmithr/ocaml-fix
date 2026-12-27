@@ -68,4 +68,4 @@
   logs-async
   angstrom-async
   faraday-async
-  async-uri))
+  uri))
